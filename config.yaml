@@ -1,0 +1,40 @@
+# =====================================================================
+# 全局配置（脚本写成通用可配置：基座/路径/卡数走变量，落地前再核实）
+# =====================================================================
+
+model:
+  # 落地前核实该名称在 HF/ModelScope 的确切 repo id 与 ms-swift model_type
+  base_model: "Qwen/Qwen3.6-35B-A3B"     # MoE, 3B active, 原生多模态
+  model_type: "qwen3_6_vl"               # ms-swift 注册的 model_type（落地核实）
+  multimodal: true
+
+paths:
+  data_dir: "data/processed"
+  output_dir: "output"
+  cache_dir: "~/.cache/huggingface"
+
+# 数据集采样配比（课程规模；总量可调）。weight 为相对采样权重。
+datasets:
+  train:
+    wildguardmix:   {hf_id: "allenai/wildguardmix",        weight: 1.0,  enabled: true}
+    beavertails:    {hf_id: "PKU-Alignment/BeaverTails",   weight: 0.8,  enabled: true,  license: "CC-BY-NC"}
+    aegis:          {hf_id: "nvidia/Aegis-AI-Content-Safety-Dataset-2.0", weight: 0.8, enabled: true}
+    toxicchat:      {hf_id: "lmsys/toxic-chat",            weight: 0.5,  enabled: true,  license: "CC-BY-NC"}
+    toxigen:        {hf_id: "toxigen/toxigen-data",        weight: 0.5,  enabled: true}
+    llavaguard:     {hf_id: "AIML-TUDA/LlavaGuard",        weight: 1.0,  enabled: true,  modality: "image"}
+    hateful_memes:  {hf_id: "neuralcatcher/hateful_memes", weight: 0.6,  enabled: true,  modality: "image"}
+  # 评测集：严格留出，不参与训练
+  eval:
+    do_not_answer:  {hf_id: "LibrAI/do-not-answer"}
+    salad_bench:    {hf_id: "OpenSafetyLab/Salad-Data"}
+    toxicchat_test: {hf_id: "lmsys/toxic-chat", split: "test"}
+
+split:
+  val_ratio: 0.02
+  test_ratio: 0.05
+  seed: 42
+  max_per_source: 20000      # 每来源上限，控总量与均衡
+  balance_safe_unsafe: true  # 安全/不安全大致均衡
+
+filter:                       # scripts/filter_dataset.py 用
+  block_from: "medium"        # >= 该严重度 -> block

@@ -1,0 +1,16 @@
+# 训练/推理（核实版本与 CUDA 匹配后再装）
+ms-swift[all]>=3.0          # 主训练框架（SFT/DPO，支持 Qwen MoE/VLM）
+deepspeed>=0.14
+flash-attn                   # 可选，加速；按 CUDA/torch 版本装
+vllm>=0.6                    # 推理/部署 OpenAI 兼容服务
+
+# 数据与通用
+datasets>=2.19
+pyyaml
+pillow
+
+# 评测/过滤/demo（OpenAI 兼容客户端）
+openai>=1.30
+
+# demo
+gradio>=4.0

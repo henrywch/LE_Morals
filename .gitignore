@@ -1,0 +1,61 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+# ---- Generated data (built by data/prepare; not source) ----
+data/processed/
+*.jsonl
+*.parquet
+*.arrow
+# datasets live outside the repo (/inspire/qb-ilm2/.../Morals); never commit raw data
+data/raw/
+
+# ---- Training / model outputs ----
+output/
+outputs/
+checkpoints/
+*.bin
+*.safetensors
+*.pt
+*.ckpt
+runs/
+wandb/
+tensorboard/
+
+# ---- Logs / tmp ----
+*.log
+tmp/
+.cache/
+*.tmp
+
+# ---- LaTeX build artifacts ----
+*.aux
+*.bbl
+*.blg
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.lof
+*.lot
+main.pdf
+
+# ---- Secrets ----
+.env
+*.token
+hf_token*
+*.key
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

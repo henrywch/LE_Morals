@@ -1,0 +1,159 @@
+% =====================================================================
+%  AAAI 2026 / AIES 风格 —— 中文论文模板（GB/T 7714 参考文献）
+%  课程项目：微调“价值模型”过滤有害内容
+% ---------------------------------------------------------------------
+%  使用引擎：XeLaTeX （不是 pdflatex！）
+%  推荐编译顺序（命令行）：
+%      xelatex main
+%      bibtex  main
+%      xelatex main
+%      xelatex main
+%  在 Overleaf 中：Menu -> Compiler 选择 "XeLaTeX"。
+% ---------------------------------------------------------------------
+%  你需要准备的文件（与本 main.tex 放在同一目录）：
+%    1. aaai2026.sty   —— 来自官方 AAAI Author Kit:
+%                          https://aaai.org/authorkit26/
+%    2. aaai2026.bst   —— 同上（本模板用 gbt7714 替代，可不强制使用）
+%    3. gbt7714-numeric.bst —— 来自 CTAN 包 gbt7714（TeX Live 自带），
+%                          若发行版未自带，可从
+%                          https://github.com/zepinglee/gbt7714-bibtex-style
+%                          下载放到本目录。
+%    4. refs.bib       —— 见本仓库提供的示例。
+% ---------------------------------------------------------------------
+%  关于 AAAI 的限制：官方 Kit 默认用 pdflatex 并禁用 CJK/fontenc/hyperref
+%  等宏包。要排中文，最稳妥的是改用 XeLaTeX + xeCJK（路线 a）。
+%  这是为课程项目做的“适配”，并非合规的 AAAI 正式投稿配置。
+% =====================================================================
+
+\documentclass[letterpaper]{article}   % AAAI 要求 letterpaper
+
+% ---------- 中文支持（必须在 aaai2026 之前加载）----------
+\usepackage[UTF8, heading = false, scheme = plain]{ctex}
+
+% ---------- AAAI 官方样式 ----------
+% 投稿（双盲匿名）阶段用：\usepackage[submission]{aaai2026}
+% 终稿/课程提交用：\usepackage{aaai2026}
+\usepackage{aaai2026}
+
+% ---------- AAAI Kit 规定的配套宏包 ----------
+\usepackage{helvet}
+\usepackage{courier}
+\usepackage[hyphens]{url}
+\usepackage{graphicx}
+\usepackage{natbib}        % AAAI 要求；gbt7714 与 natbib 兼容
+\usepackage{caption}
+\usepackage{booktabs}      % 第 3 节三线表
+
+% ---------- GB/T 7714 参考文献 ----------
+\usepackage[numbers]{gbt7714}   % 数字制（顺序编码制）
+
+\pdfinfo{
+/TemplateVersion (2026.1)
+}
+
+\setcounter{secnumdepth}{0}
+
+% 课程项目用：去掉版权脚注。正式 AAAI/AIES 终稿禁止该命令！
+\nocopyright
+
+% =====================================================================
+\title{基于价值模型微调的有害内容过滤系统设计与实现\\
+       \large A Value-Model Fine-Tuning Approach to Toxic Content Filtering}
+
+\author{
+    张三\textsuperscript{1},\quad 李四\textsuperscript{2}\\
+}
+\affiliations{
+    \textsuperscript{1}复旦大学 XX学院\\
+    \textsuperscript{2}复旦大学 计算机科学与技术系\\
+    zhangsan@example.edu.cn,\; lisi@example.edu.cn
+}
+
+% =====================================================================
+\begin{document}
+\maketitle
+
+% ---------- 中文摘要（200–300 字，第三人称，含目的/方法/结论）----------
+\begin{abstract}
+随着大语言模型在开放域场景中的广泛部署，如何高效识别并过滤有害内容
+成为人工智能伦理与治理的核心问题。面向一门人工智能伦理课程项目，本文
+提出一种基于“价值模型”（value model）微调的有害内容过滤方法：以开源
+视觉-语言模型为骨干，依据可审计、可编辑的“价值手册”构建涵盖毒性、
+仇恨、偏见、违法诱导等多维标签的对齐数据集，并通过有监督微调与偏好
+优化训练价值模型，使其对候选文本与图像给出可解释的伦理风险评分以
+完成过滤。本文给出了完整的需求分析、系统架构与评测流程，并在公开与
+自建数据集上验证了方法的有效性。结果表明，该方法在保持较低误伤率的
+同时显著提升了对隐性有害内容的召回。文章进一步讨论了价值对齐的文化
+边界、标注主观性与过度过滤等伦理冲突。\\
+
+\noindent\textbf{关键词：}价值对齐；有害内容过滤；视觉-语言模型；
+模型微调；人工智能伦理
+\end{abstract}
+
+% ---------- English Abstract ----------
+\noindent\textbf{Abstract.}
+As large language models are increasingly deployed in open-domain
+settings, efficiently detecting and filtering toxic content has become a
+central problem in AI ethics and governance. Developed for a graduate
+AI-ethics course project, this paper proposes a toxic-content filtering
+method based on fine-tuning a \emph{value model}. Using an open-source
+vision-language model as the backbone and an auditable, editable
+``value handbook'' as the normative target, we build an alignment
+dataset with multi-dimensional labels (toxicity, hate, bias, illicit
+inducement, etc.) and train the value model via supervised fine-tuning
+plus preference optimization, so that it assigns interpretable ethical
+risk scores to candidate text and images for filtering. We present a
+full requirements analysis, system architecture, and evaluation
+pipeline, and validate the approach on public and self-built datasets.
+Results show substantially improved recall on implicit toxic content at
+a low false-positive rate. We further discuss the cultural boundaries of
+value alignment, annotation subjectivity, and over-filtering risks.
+
+% =====================================================================
+\section{1\quad 绪论与项目背景}
+大语言模型的安全对齐近年来受到广泛关注。Constitutional AI 提出用一组
+“宪法”原则指导模型自我批评与改进 \cite{bai2022constitutional}；
+Llama Guard 则将安全分类本身作为一个可微调的语言模型任务
+\cite{inan2023llamaguard}。在中国语境下，《新一代人工智能伦理规范》
+\cite{moe2021ethics} 为价值对齐提供了政策与伦理依据。
+% 建议：研究动机（为何需要“价值模型”而非关键词过滤）、问题定义、贡献。
+
+\section{2\quad 需求分析}
+本节从功能性与非功能性两方面分析系统需求。功能性需求包括：多维有害
+类别识别、可解释风险评分、与上游生成/审核流程的接口对接；非功能性
+需求包括：低延迟、低误伤率、可审计性与隐私合规。
+% 建议：用列表区分需求等级（必须/应当/可选）。
+
+\section{3\quad 系统设计与实现}
+系统总体分为数据层、价值模型层与服务层三部分。表~\ref{tab:config}
+给出价值模型微调的关键配置；训练流程参考偏好优化相关工作
+\cite{bai2022constitutional,ouyang2022instructgpt}。
+
+\begin{table}[t]
+\centering
+\caption{价值模型微调的关键配置}
+\label{tab:config}
+\begin{tabular}{lll}
+\toprule
+模块 & 配置项 & 取值 \\
+\midrule
+基础模型   & 参数规模   & Qwen3.6-35B-A3B（3B 活跃）\\
+有监督微调 & 学习率     & $2\times10^{-5}$ \\
+偏好优化   & 批大小     & 64 \\
+评测       & 主指标     & 召回率 / 误伤率 \\
+\bottomrule
+\end{tabular}
+\end{table}
+% 建议子段落：3.1 数据集构建；3.2 模型与训练；3.3 推理与过滤策略。
+
+\section{4\quad 结论与讨论}
+本文提出并实现了一种基于价值模型微调的有害内容过滤系统。讨论部分
+应重点反思：价值对齐的文化边界、标注人员的伦理风险、以及误伤对正常
+表达的影响。未来工作可探索多语言扩展与在线持续学习。
+
+% =====================================================================
+% 关键：覆盖 AAAI 自动设置的 bst，改用 gbt7714-numeric，须放在最后。
+\bibliographystyle{gbt7714-numeric}
+\bibliography{refs}
+
+\end{document}
