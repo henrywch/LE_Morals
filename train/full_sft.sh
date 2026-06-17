@@ -15,8 +15,9 @@ cd "$(dirname "$0")/.."
 MODEL="${MODEL:-Qwen/Qwen3.6-35B-A3B}"
 NPROC="${NPROC_PER_NODE:-8}"
 OUT="${OUTPUT_DIR:-output/guard-sft}"
-DATA="${DATA:-data/processed/train.jsonl}"
-VAL="${VAL:-data/processed/val.jsonl}"
+MORALS="${MORALS:-/inspire/qb-ilm2/project/video-understanding/public/data/datasets/Morals}"
+DATA="${DATA:-$MORALS/sft/train/train_70k.jsonl}"   # balanced 70k blueprint set
+VAL="${VAL:-$MORALS/sft/eval/eval.jsonl}"
 
 export NPROC_PER_NODE="$NPROC"
 export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-0}"

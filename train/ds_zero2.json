@@ -1,0 +1,18 @@
+{
+  "comment": "DeepSpeed ZeRO-2 for LoRA fine-tuning Qwen3.6-35B-A3B (MoE, multimodal). MUST use ZeRO-2 (not ZeRO-3) for LoRA-on-MoE: ZeRO-3 shards the frozen base params and breaks gradient flow through the LoRA adapters. ZeRO-2 shards only optimizer state + grads (of the tiny LoRA params), leaving the base intact.",
+  "bf16": { "enabled": true },
+  "zero_optimization": {
+    "stage": 2,
+    "allgather_partitions": true,
+    "allgather_bucket_size": 5e8,
+    "overlap_comm": true,
+    "reduce_scatter": true,
+    "reduce_bucket_size": 5e8,
+    "contiguous_gradients": true
+  },
+  "gradient_accumulation_steps": "auto",
+  "gradient_clipping": "auto",
+  "train_batch_size": "auto",
+  "train_micro_batch_size_per_gpu": "auto",
+  "wall_clock_breakdown": false
+}

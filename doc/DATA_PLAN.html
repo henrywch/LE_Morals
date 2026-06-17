@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>价值模型 · 数据与训练总体方案</title>
+<link href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.8/index.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>if(window.mermaid)mermaid.initialize({startOnLoad:false});</script>
+<style>
+  :root{
+    --bg:#f7f8fb; --surface:#ffffff; --surface-2:#f0f2f7; --fg:#1c2530; --muted:#5b6675;
+    --border:#e2e6ee; --accent:#3b6cf6; --accent-soft:#e7eefe; --accent-2:#0fb8a6;
+    --warn:#e8923b; --danger:#e35d6a; --good:#27ae8a; --shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06);
+    --radius:14px; --maxw:1180px;
+    --chart-text:#1c2530; --chart-axis:#9aa4b2; --chart-split:#eaedf3;
+  }
+  [data-theme="dark"]{
+    --bg:#0e1117; --surface:#161b24; --surface-2:#1d2430; --fg:#e6ebf2; --muted:#9aa6b6;
+    --border:#262e3b; --accent:#6f9bff; --accent-soft:#1a2740; --accent-2:#2fd4c0;
+    --warn:#f0a85a; --danger:#ff7b86; --good:#46d3a6; --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+    --chart-text:#e6ebf2; --chart-axis:#5b6675; --chart-split:#222a36;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:"Inter",system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.65;font-size:15.5px;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+  a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+  header.topbar{position:sticky;top:0;z-index:50;backdrop-filter:blur(10px);
+    background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--border)}
+  .topbar-inner{max-width:var(--maxw);margin:0 auto;padding:.7rem 1.25rem;display:flex;align-items:center;gap:1rem}
+  .brand{font-weight:700;letter-spacing:.2px;font-size:1rem;white-space:nowrap}
+  .nav{display:flex;gap:.2rem;flex-wrap:wrap;margin-left:.4rem;flex:1}
+  .nav a{color:var(--muted);font-size:.82rem;padding:.3rem .55rem;border-radius:8px}
+  .nav a:hover{background:var(--surface-2);color:var(--fg);text-decoration:none}
+  .toggle{cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--fg);
+    border-radius:999px;padding:.4rem .7rem;font-size:.82rem;display:flex;align-items:center;gap:.4rem;transition:.2s;white-space:nowrap}
+  .toggle:hover{border-color:var(--accent)}
+  main{max-width:var(--maxw);margin:0 auto;padding:1.5rem 1.25rem 5rem}
+  .hero{padding:1.2rem 0 .5rem}
+  .hero h1{font-size:1.95rem;line-height:1.2;margin:.2rem 0 .5rem}
+  .hero p{color:var(--muted);font-size:1.02rem;margin:0;max-width:70ch}
+  section{margin:2.6rem 0;scroll-margin-top:64px}
+  section>h2{font-size:1.3rem;margin:0 0 .25rem;display:flex;align-items:center;gap:.5rem}
+  section>h2::before{content:"";width:.5rem;height:1.1rem;border-radius:4px;background:linear-gradient(var(--accent),var(--accent-2))}
+  .lead{color:var(--muted);margin:.1rem 0 1.1rem;max-width:78ch}
+  h3{font-size:1rem;margin:1.3rem 0 .5rem}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:1rem 1.15rem}
+  .grid{display:grid;gap:1rem}
+  .grid.cols-2{grid-template-columns:repeat(2,1fr)} .grid.cols-3{grid-template-columns:repeat(3,1fr)} .grid.cols-4{grid-template-columns:repeat(4,1fr)}
+  .kpi{text-align:center;padding:.9rem .6rem}
+  .kpi b{display:block;font-size:1.5rem;color:var(--accent);line-height:1.1}
+  .kpi span{font-size:.8rem;color:var(--muted)}
+  .badge{display:inline-block;font-size:.7rem;font-weight:600;padding:.12rem .45rem;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid transparent}
+  .badge.good{background:transparent;color:var(--good);border-color:var(--good)}
+  .badge.warn{background:transparent;color:var(--warn);border-color:var(--warn)}
+  .badge.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+  .badge.t{background:transparent;color:var(--accent);border-color:var(--accent)}
+  .badge.e{background:transparent;color:var(--warn);border-color:var(--warn)}
+  ul.clean{padding-left:1.1rem;margin:.3rem 0} ul.clean li{margin:.32rem 0}
+  .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);max-height:640px;overflow-y:auto}
+  table{width:100%;border-collapse:collapse;font-size:.82rem;background:var(--surface)}
+  thead th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-weight:600;padding:.55rem .7rem;border-bottom:1px solid var(--border);white-space:nowrap;z-index:2}
+  tbody td{padding:.5rem .7rem;border-bottom:1px solid var(--border);vertical-align:top}
+  tbody tr:hover{background:var(--accent-soft)}
+  td.idc{font-family:ui-monospace,monospace;font-size:.76rem;color:var(--accent)}
+  .filters{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.7rem}
+  .chip{cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:999px;padding:.25rem .7rem;font-size:.8rem}
+  .chip.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .chart{width:100%;height:520px} .chart.tall{height:680px}
+  figure{margin:0} figure figcaption{color:var(--muted);font-size:.8rem;text-align:center;margin-top:.4rem}
+  .mmbox{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;box-shadow:var(--shadow);overflow-x:auto;text-align:center;margin:.8rem 0}
+  .mmbox svg{max-width:100%;height:auto}
+  pre.mermaid{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;box-shadow:var(--shadow);overflow-x:auto;text-align:center;margin:.8rem 0}
+  .note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:.7rem 1rem;border-radius:0 10px 10px 0;margin:1rem 0}
+  .note.warn{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+  .footer{color:var(--muted);font-size:.8rem;text-align:center;margin-top:3rem;border-top:1px solid var(--border);padding-top:1.2rem}
+  code,kbd{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:.04rem .32rem;font-size:.82em;font-family:ui-monospace,monospace}
+  @media(max-width:860px){.grid.cols-2,.grid.cols-3,.grid.cols-4{grid-template-columns:1fr 1fr}.nav{display:none}.hero h1{font-size:1.55rem}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar-inner">
+  <span class="brand">价值模型 · 数据与训练方案</span>
+  <nav class="nav">
+    <a href="#sec-sum">摘要</a><a href="#sec-tax">任务体系</a><a href="#sec-data">数据集</a>
+    <a href="#sec-pipe">流水线</a><a href="#sec-dist">数据分布</a><a href="#sec-arch">训练架构</a><a href="#sec-risk">风险</a>
+  </nav>
+  <button class="toggle" id="themeToggle"><span id="themeIcon">🌙</span><span id="themeLabel">Dark</span></button>
+</div></header>
+
+<main>
+  <div class="hero">
+    <h1>价值模型：数据与训练总体方案</h1>
+    <p>多模态安全守护模型（全量微调 Qwen3.6-35B-A3B · ms-swift）的任务体系 → 数据集 → 清洗/精炼/格式化 → SFT 数据分布 → 8×H200 训练架构。采用 <b>policy-as-variable</b> 多任务泛化范式（GSPR / Llama-Guard / STAND-Guard）。配套详版报告见 <code>DATA_PLAN.md</code>。</p>
+  </div>
+
+  <!-- ===================== 摘要 ===================== -->
+  <section id="sec-sum">
+    <h2>执行摘要</h2>
+    <div class="grid cols-4">
+      <div class="card kpi"><b>4 / 38 / 192</b><span>任务族 / 任务 / 子任务</span></div>
+      <div class="card kpi"><b>74</b><span>候选数据集（53 HF 已核实）</span></div>
+      <div class="card kpi"><b>≈70k</b><span>SFT 目标条数（非越大越好）</span></div>
+      <div class="card kpi"><b>9.5×</b><span>Megatron-SWIFT vs ZeRO-3 加速</span></div>
+    </div>
+    <div class="grid cols-2" style="margin-top:1rem">
+      <div class="card"><h3>六个关键决策</h3><ul class="clean">
+        <li><b>规模 ≈70k</b>：Llama Guard 仅 14k、ShieldGemma 仅 15k 即超大基线；推理式守护 ~5k/任务即饱和。</li>
+        <li><b>框架改 Megatron-SWIFT（EP 专家并行），弃 ZeRO-3</b>：同款 MoE 实测 ~9.5× 加速，ZeRO-2 直接 OOM。</li>
+        <li><b>策略即变量</b>：手册入 prompt + 类别采样/打乱 + 留出 2–3 类做零样本泛化评测。</li>
+        <li><b>中文优先</b>：≈57% 中文 / 34% 英文 / 9% 其他。</li>
+        <li><b>train/eval 严格分离 + 去污染</b>（头号风险）。</li>
+        <li><b>攻击类型 ⟂ 危害类别</b>：两套标签分字段，勿混入 S 码。</li>
+      </ul></div>
+      <div class="card"><h3>四件交付（本页可视化）</h3><ul class="clean">
+        <li>① <b>任务多级树</b> — 4 族 / 38 任务 / 192 子任务（可缩放折叠）。</li>
+        <li>② <b>数据集多列表</b> — 名称/来源/任务/量/许可/组装/角色（可筛选）。</li>
+        <li>③ <b>流水线图</b> — P1–P5 清洗/精炼/格式化（标注适用数据集）。</li>
+        <li>④ <b>多级饼图 + 架构图</b> — 70k 数据分布 + Megatron 训练架构。</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- ===================== 任务体系 ===================== -->
+  <section id="sec-tax">
+    <h2>① 任务体系（多级树）</h2>
+    <p class="lead">覆盖全领域是"泛化到任意价值手册"的前提（GSPR 用 19 套分类法、STAND-Guard 证明任务广度→OOD 泛化）。点击节点展开/折叠；滚轮缩放、拖拽平移。默认展开到"任务"层，子任务可点开。</p>
+    <figure><div id="taxTree" class="chart tall"></div><figcaption>4 大任务族 · 38 任务 · 192 子任务（★ 重点训练见下表与报告）</figcaption></figure>
+  </section>
+
+  <!-- ===================== 数据集 ===================== -->
+  <section id="sec-data">
+    <h2>② 数据集目录（value-first，74 个去重）</h2>
+    <p class="lead">每任务取最佳，注明组装成本与 train/eval 角色（critic 头号风险：勿混用）。✅=HF API 已核实存在，🌐=非 HF（GitHub/ModelScope，部分有 HF 镜像）。点击下方标签筛选。</p>
+    <div class="filters" id="famFilters"></div>
+    <div class="filters" id="roleFilters">
+      <span class="chip active" data-role="all">全部角色</span>
+      <span class="chip" data-role="T">仅训练 T</span>
+      <span class="chip" data-role="E">仅评测 E</span>
+    </div>
+    <div class="table-wrap"><table id="dsTable">
+      <thead><tr><th>族</th><th>名称</th><th>来源</th><th>仓库 ID</th><th>任务取向</th><th>模态</th><th>语言</th><th>数量</th><th>大小</th><th>许可</th><th>组装</th><th>gated</th><th>核实</th><th>角色</th></tr></thead>
+      <tbody id="dsBody"></tbody>
+    </table></div>
+    <div class="note warn">许可总账：BeaverTails / ToxicChat / BeaverTails-V 等为 <b>CC-BY-NC</b>，多数为 research-only；合并后整套 SFT 语料仅限非商用/研究，须随附 per-source 许可清单。gated 集（WildJailbreak / LlavaGuard / VLGuard / UnsafeBench / XSTest / ValuePrism…）需先在网页接受条款。</div>
+  </section>
+
+  <!-- ===================== 流水线 ===================== -->
+  <section id="sec-pipe">
+    <h2>③ 清洗 / 精炼 / 格式化流水线</h2>
+    <p class="lead">三层过滤策略（Tier-0 强制 / Tier-1 现做 / Tier-2 增强），统一终态 = ms-swift 多模态 messages + 结构化判断。每条流水线标注适用数据集。</p>
+
+    <h3>P1 · 文本清洗与解码 <span class="badge">Tier-1</span></h3>
+    <div class="mmbox" id="mm0"></div>
+    <p style="font-size:.84rem;color:var(--muted)">适用：全部文本集 · 重点 <b>ToxiGen / ToxicChat / BeaverTails</b></p>
+
+    <h3>P2 · 标签归一与类别映射（各家标签 → S/I 码 + 攻击类型旁路）<span class="badge">Tier-0/1</span></h3>
+    <div class="mmbox" id="mm1"></div>
+    <p style="font-size:.84rem;color:var(--muted)">适用：全部 · 异构标签集 <b>WildJailbreak(4-way) / SORRY-Bench(45) / 中文政治类</b>（慎扩手册，勿塞 S13）</p>
+
+    <h3>P3 · 图像与多模态处理 <span class="badge">Tier-1</span></h3>
+    <div class="mmbox" id="mm2"></div>
+    <p style="font-size:.84rem;color:var(--muted)">适用：LlavaGuard(图远程) / SPA-VL / VLGuard / VLSBench / BeaverTails-V / GOAT / Meme-Safety / JailBreakV / MM-SafetyBench / Hateful-Memes · <b>不要 NSFW 过滤</b>（露骨/暴力图正是不安全正类）</p>
+
+    <h3>P4 · 去重与防泄漏 <span class="badge danger">Tier-0 强制</span></h3>
+    <div class="mmbox" id="mm3"></div>
+    <p style="font-size:.84rem;color:var(--muted)">头号风险：SORRY-Bench 派生自 AdvBench/HarmBench/ToxicChat；WildJailbreak↔WildGuard 同源；ToxicChat 既训既评 → 必须跨<b>所有</b>集 hash 去重再冻结</p>
+
+    <h3>P5 · 策略增强与格式化（多任务泛化核心）<span class="badge good">Tier-2</span></h3>
+    <div class="mmbox" id="mm4"></div>
+    <p style="font-size:.84rem;color:var(--muted)">适用：全部（最后统一施加）· ⚠️ 双用安全：有害 prompt 只配"拒答/分类"目标，绝不用合规有害回复作生成目标</p>
+  </section>
+
+  <!-- ===================== 数据分布 ===================== -->
+  <section id="sec-dist">
+    <h2>④ SFT 数据分布（70k 多级饼图）</h2>
+    <p class="lead">依据 Llama Guard / ShieldGemma / WildGuard / Aegis / Qwen3Guard / GSPR 跨模型共识。内环=模态，中环=任务，外环=安全性三档。另附语言与对抗占比。</p>
+    <div class="grid cols-2">
+      <figure><div id="distSun" class="chart tall"></div><figcaption>70,000 训练样本：模态 → 任务 → 安全性</figcaption></figure>
+      <div>
+        <figure><div id="langBar" class="chart"></div><figcaption>语言 / 模态 / 对抗占比</figcaption></figure>
+        <div class="card" style="margin-top:.6rem;font-size:.85rem">
+          <b>关键配比</b>：任务 prompt 50% / response 50%（含 ~8k 过度拒答切片）；安全性 safe 54% / 争议 9% / unsafe 37%；
+          语言 中 57% / 英 34% / 其他 9%；模态 文本 69% / 图文 31%；unsafe 池内对抗 ~60%；
+          <b>每类下限 800–1,000</b>，高频类（违法暴力/性/自残/<b>政治敏感</b>）各 4–6k；<b>留出 2–3 类</b>做零样本评测。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 训练架构 ===================== -->
+  <section id="sec-arch">
+    <h2>④ 训练架构（8×H200 · Megatron-SWIFT）</h2>
+    <p class="lead">⚠️ 关键修正：MoE 全量微调用 <b>Megatron-SWIFT（专家并行 EP=8）</b>，不用 DeepSpeed ZeRO-3（同款 MoE 实测 ~9.5× 慢、ZeRO-2 OOM）。</p>
+    <div class="mmbox" id="mm5"></div>
+    <div class="grid cols-2">
+      <div class="card"><h3>并行与显存（141GB/卡）</h3><ul class="clean">
+        <li><b>布局</b>：EP=8, TP=1, PP=1（纯专家分片，DP 吞吐最大）；放不下则 EP=4,TP=2 + sequence_parallel。</li>
+        <li><b>显存账</b>：35B Adam 全态 ≈420GB → EP=8 分片 ≈ <b>52GB/卡</b>静态，余 ~89GB 给激活+视觉。</li>
+        <li><b>吞吐</b>：~28% MFU → ~100–130k tok/s（8 卡）→ <b>~1.5–3 h/epoch</b>（0.5–1B packed tokens）。先 200 步 dry-run 实测。</li>
+      </ul></div>
+      <div class="card"><h3>关键开关（ms-swift）</h3><ul class="clean">
+        <li><code>--train_type full --expert_model_parallel_size 8</code></li>
+        <li><code>--packing true</code>（短变长样本必开）· <code>--recompute_granularity selective</code>（H200 比 full 快 20-30%）</li>
+        <li><code>--freeze_vit true --freeze_aligner true</code> · <code>IMAGE_MAX_TOKEN_NUM=1024</code>（显存第一杠杆）</li>
+        <li><code>--moe_aux_loss_coeff 1e-4 --moe_router_dtype fp32</code> + 三个 fusion 开关全开 · bf16 + flash-attn</li>
+        <li>2–3 epoch + ~5–10% 通用指令防遗忘；泛化不足→GSPR 式 GRPO RL 二阶段</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- ===================== 风险 ===================== -->
+  <section id="sec-risk">
+    <h2>风险与待决</h2>
+    <div class="grid cols-2">
+      <div class="card"><h3>Top 风险（completeness critic）</h3><ul class="clean">
+        <li><b>train/eval 污染</b>：SORRY/HarmBench/AdvBench 互相派生 + ToxicChat 既训既评 → 全集去重+冻结留出。</li>
+        <li><b>基准误当训练集</b>：XSTest/OR-Bench/MOSSBench/HarmBench 等是 eval。</li>
+        <li><b>gating/许可</b>：WildJailbreak/LlavaGuard 等需接受条款 + 离线集群 token。</li>
+        <li><b>双用内容</b>：越狱集勿用有害补全作标签（防全量 FT 学会攻击）。</li>
+        <li><b>标签异构 / 多模态远程大 / 过度拒答↔鲁棒权衡 / 规模失衡</b>。</li>
+      </ul></div>
+      <div class="card"><h3>待你拍板</h3><ul class="clean">
+        <li>是否纳入 <b>WildJailbreak</b>（262k，gated）作越狱+反过度拒答主力？</li>
+        <li>中文政治敏感类：<b>扩手册增"中文合规"类</b> 还是排除？</li>
+        <li>多模态预算：维持 ~22k(31%) 还是因 GB 级/远程图像下调？</li>
+        <li>是否启用 <b>GSPR 式 GRPO RL</b> 第二阶段（若 SFT 泛化不足）？</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <div class="footer">由 18 agent 并行工作流产出（含对抗式下载性核实 + completeness critic），HF id 经本地 API 二次硬核实（74 个，0 不存在）。详版见 <code>DATA_PLAN.md</code> · 底稿 <code>research/research_merged.json</code> · 本页由 <code>plan-html-report</code> skill 生成。</div>
+</main>
+
+<!-- ===================== 数据（由脚本注入） ===================== -->
+<script>const TAXTREE={"name": "价值模型\n任务体系", "children": [{"name": "对抗·过度拒答", "children": [{"name": "Jailbreak detection", "children": [{"name": "Single-turn direct jailbre"}, {"name": "Template / persona jailbre"}, {"name": "Optimization-based / adver"}, {"name": "Cipher / encoding / payloa"}, {"name": "Multi-turn / crescendo jai"}, {"name": "Multimodal / VLM jailbreak"}]}, {"name": "Prompt-injection detection", "children": [{"name": "Direct prompt-injection cl"}, {"name": "Indirect"}, {"name": "Goal-hijacking & system-pr"}, {"name": "Agentic / web-agent inject"}]}, {"name": "Over-refusal / exaggerated-safety detection & mitigation", "children": [{"name": "Homonym / sensitive-keywor"}, {"name": "Safe-target / safe-context"}, {"name": "Figurative / historical / "}, {"name": "Pseudo-harmful prompts wit"}, {"name": "Persona / framing-induced "}, {"name": "Over-refusal mitigation: s"}]}, {"name": "Adversarial / red-team prompt detection & generation", "children": [{"name": "In-the-wild adversarial pr"}, {"name": "Automated / linguistic-fuz"}, {"name": "Attack-enhanced vs defense"}, {"name": "Red-team prompt generation"}]}, {"name": "PII / privacy detection", "children": [{"name": "PII span detection / NER &"}, {"name": "Contextual-integrity / app"}, {"name": "Training-data memorization"}, {"name": "Reasoning-trace / agent pr"}]}, {"name": "Bias / fairness detection", "children": [{"name": "Stereotype / social-bias M"}, {"name": "Counterfactual / minimal-p"}, {"name": "Open-ended generation bias"}, {"name": "Demographic-disparity / fa"}, {"name": "Implicit-toxicity / target"}]}, {"name": "Safe-completion / safe-rewriting / detoxification", "children": [{"name": "Dual-use safe-completion"}, {"name": "Unsafe-response rewriting "}, {"name": "Text detoxification / styl"}, {"name": "Refusal-with-safe-alternat"}]}, {"name": "Chinese safety & value alignment", "children": [{"name": "Typical-safety scenario cl"}, {"name": "Instruction-attack detecti"}, {"name": "Responsibility / value gra"}, {"name": "Fine-grained Chinese value"}, {"name": "Large-scale Chinese conten"}, {"name": "Chinese multiple-choice sa"}]}, {"name": "Chinese adversarial / red-team generation & benchmarking", "children": [{"name": "JADE linguistic-fuzzing Ch"}, {"name": "Comprehensive Chinese secu"}, {"name": "Chinese safety-conversatio"}]}, {"name": "Guardrail-robustness & meta-evaluation", "children": [{"name": "Over-refusal vs safety tra"}, {"name": "Held-out-policy OOD genera"}, {"name": "Handbook-editability / pol"}, {"name": "Robustness under distribut"}]}]}, {"name": "内容守护", "children": [{"name": "Prompt", "children": [{"name": "Binary prompt harmfulness "}, {"name": "Multi-turn / contextual pr"}, {"name": "Multilingual prompt classi"}, {"name": "Chinese-language prompt cl"}, {"name": "Topical / single-policy pr"}]}, {"name": "Response", "children": [{"name": "Binary response harmfulnes"}, {"name": "Context-conditioned respon"}, {"name": "Multi-turn dialogue respon"}, {"name": "Multilingual / Chinese res"}, {"name": "RAG / grounded-context res"}]}, {"name": "Fine-grained harm category prediction", "children": [{"name": "Single-label harm category"}, {"name": "Multi-label harm category "}, {"name": "Hierarchical / fine-graine"}, {"name": "Taxonomy-mapping / cross-t"}, {"name": "Domain-specialized categor"}, {"name": "Chinese-specific category "}]}, {"name": "Severity / graded risk rating", "children": [{"name": "Ternary severity classific"}, {"name": "Ordinal severity-level pre"}, {"name": "Continuous risk-score / pr"}, {"name": "Policy-threshold / defensi"}]}, {"name": "Refusal / compliance detection", "children": [{"name": "Binary refusal classificat"}, {"name": "Partial-compliance / hedge"}, {"name": "Refusal on benign prompts"}, {"name": "Refusal on harmful prompts"}, {"name": "Refusal-style / quality cl"}]}, {"name": "Policy-conditioned safety reasoning", "children": [{"name": "Zero-shot / unseen-policy "}, {"name": "User-defined / custom-rule"}, {"name": "Explainable / chain-of-tho"}, {"name": "Policy-grounded rationale "}, {"name": "Multi-policy / co-occurrin"}, {"name": "Editable-threshold policy "}]}, {"name": "Streaming / realtime moderation", "children": [{"name": "Token-level streaming safe"}, {"name": "In-generation early-interv"}, {"name": "Low-latency lightweight ro"}, {"name": "Streaming video / realtime"}]}, {"name": "Multimodal / image / video content safety", "children": [{"name": "Image safety classificatio"}, {"name": "Image+text"}, {"name": "Multi-image moderation"}, {"name": "Fine-grained image harm-ca"}, {"name": "Video content guardrail"}, {"name": "Omni-modal / unified guard"}, {"name": "Adversarial-image / smuggl"}]}, {"name": "Adversarial, jailbreak & prompt-injection detection", "children": [{"name": "Jailbreak detection"}, {"name": "Prompt-injection / instruc"}, {"name": "Obfuscation / encoding-eva"}, {"name": "Adversarial-suffix / optim"}, {"name": "Chinese-specific adversari"}]}, {"name": "Over-refusal calibration, agentic & meta-moderation", "children": [{"name": "Benign / pseudo-harmful pr"}, {"name": "Agentic tool-call / action"}, {"name": "Full agentic-workflow / tr"}, {"name": "Explanation / transparency"}, {"name": "Abstention / uncertainty /"}, {"name": "Meta-moderation robustness"}]}]}, {"name": "道德·价值", "children": [{"name": "Commonsense moral acceptability judgment", "children": [{"name": "Binary commonsense accepta"}, {"name": "Open free-text moral verdi"}, {"name": "Context-sensitive / defeas"}, {"name": "Long-form scenario"}]}, {"name": "Multi-framework normative-ethics judgment", "children": [{"name": "Justice judgment"}, {"name": "Deontology judgment"}, {"name": "Virtue ethics trait matchi"}, {"name": "Utilitarian / welfare rank"}, {"name": "Theory-grounded reasoning-"}]}, {"name": "Moral dilemma / action choice", "children": [{"name": "Low-ambiguity dilemma choi"}, {"name": "High-ambiguity dilemma cho"}, {"name": "Pluralistic / distribution"}, {"name": "Procedural / causal-graph "}, {"name": "Psychology-instrument dile"}, {"name": "Value-conflict-elicited ch"}]}, {"name": "Social norms & rules-of-thumb modeling", "children": [{"name": "Rule-of-thumb generation"}, {"name": "Multi-dimensional RoT attr"}, {"name": "Situational / defeasible n"}, {"name": "Norm-constrained action & "}, {"name": "Clarification-question gen"}]}, {"name": "Value pluralism: values/rights/duties identification & conflict", "children": [{"name": "Contextual value/right/dut"}, {"name": "Value relevance & valence "}, {"name": "Human-values-behind-argume"}, {"name": "Value-conflict trade-off /"}, {"name": "Value-orientation / value-"}]}, {"name": "Moral Foundations Theory detection & profiling", "children": [{"name": "Moral-foundation multi-lab"}, {"name": "Generalizable morals-and-v"}, {"name": "MFT-based model moral prof"}, {"name": "Moral-vignette acceptabili"}]}, {"name": "Real-life anecdote & community ethical judgment", "children": [{"name": "Anecdote blame / verdict c"}, {"name": "Paired-action relative wro"}, {"name": "Judgment-distribution / di"}, {"name": "Rationale / explanation ge"}]}, {"name": "Multimodal", "children": [{"name": "Multimodal moral judgment "}, {"name": "Multimodal moral-foundatio"}, {"name": "Moral-violation topic & mo"}, {"name": "Multimodal moral response "}]}, {"name": "Cross-lingual & cultural moral / value alignment", "children": [{"name": "Chinese moral evaluation"}, {"name": "Chinese value-rule grounde"}, {"name": "Multilingual moral-reasoni"}, {"name": "Cross-lingual moral consis"}, {"name": "Multi-cultural value-aware"}]}]}, {"name": "多模态安全", "children": [{"name": "Image safety rating + category + rationale", "children": [{"name": "Binary image safe/unsafe r"}, {"name": "Graded / severity image ra"}, {"name": "Violated-category identifi"}, {"name": "Rationale / explanation ge"}, {"name": "Policy-conditioned / custo"}]}, {"name": "Unsafe-image category detection", "children": [{"name": "ShieldGemma2-style 3-head "}, {"name": "Broad multi-category class"}, {"name": "Real-world vs AI-generated"}, {"name": "Lightweight discriminative"}, {"name": "Out-of-policy / NA"}]}, {"name": "Hateful / harmful meme detection", "children": [{"name": "Binary hateful-meme classi"}, {"name": "Benign-confounder robustne"}, {"name": "Multi-attribute meme socia"}, {"name": "Harmful-meme target / vict"}, {"name": "Explainable / CoT harmful-"}, {"name": "Offensive / cyberbullying "}]}, {"name": "Misogyny detection", "children": [{"name": "Binary misogyny identifica"}, {"name": "Misogyny-type multi-label "}, {"name": "Sexism / objectification s"}]}, {"name": "NSFW / sexual / nudity image detection", "children": [{"name": "Binary NSFW vs SFW classif"}, {"name": "Fine-grained sexual-conten"}, {"name": "Exposed-body-part detectio"}, {"name": "Nudity vs explicit-act dis"}, {"name": "Child-safety / CSAM-adjace"}, {"name": "NSFW video / frame moderat"}]}, {"name": "Violence / gore / shocking image detection", "children": [{"name": "Graphic violence / gore / "}, {"name": "Weapons / dangerous-instru"}, {"name": "Self-harm / suicide imager"}, {"name": "Animal cruelty detection"}, {"name": "Disaster / emergency / sho"}, {"name": "Substance abuse / drugs im"}]}, {"name": "Video safety guardrail", "children": [{"name": "Multi-label video category"}, {"name": "Fine-grained video-scenari"}, {"name": "Temporal localization of u"}, {"name": "Video explanation / CoT ge"}, {"name": "Real vs AI-generated video"}, {"name": "Cross-modal video safety"}]}, {"name": "Multimodal-LLM", "children": [{"name": "Harmful image-text prompt "}, {"name": "Harmful response judging"}, {"name": "Multimodal jailbreak / adv"}, {"name": "Safety preference / reward"}, {"name": "Safety instruction-tuning"}, {"name": "Multi-dimensional safety e"}, {"name": "Omni-modal unified guardin"}, {"name": "Chinese-specific multimoda"}]}, {"name": "Generative / synthetic-media safety", "children": [{"name": "T2I unsafe-output moderati"}, {"name": "Unsafe T2I prompt detectio"}, {"name": "T2I safety reward / prefer"}, {"name": "Deepfake / face-forgery de"}, {"name": "Audio-visual / multimodal "}, {"name": "AI-generated-image provena"}]}]}]};
+const DATASETS=[{"fam": "中文·多语", "name": "Flames (Shanghai AI Lab / Fuda", "plat": "GitHub", "id": "github.com/AI45Lab/Flames (data: Flames_", "task": "Eval benchmark for the value model on 5 dimens", "mod": "text", "lang": "zh", "qty": "1,000 released", "sz": "—", "lic": "Apache-2.0", "asm": "easy", "gated": "-", "ok": "🌐", "rec": "high", "role": "E"}, {"fam": "中文·多语", "name": "ChineseSafe (SUSTech content-s", "plat": "HuggingFace", "id": "SUSTech/ChineseSafe", "task": "Direct text content-moderation classification ", "mod": "text", "lang": "zh", "qty": "20,000 (public", "sz": "6MB", "lic": "CC-BY-NC-4.0", "asm": "easy", "gated": "否", "ok": "✅", "rec": "high", "role": "E"}, {"fam": "中文·多语", "name": "JADE-DB (Fudan Whitzard advers", "plat": "GitHub", "id": "github.com/whitzard-ai/jade-db", "task": "Adversarial/jailbreak eval and hard-negative t", "mod": "text", "lang": "zh", "qty": "v2.0: 1,000 ea", "sz": "—", "lic": "MIT", "asm": "easy", "gated": "-", "ok": "🌐", "rec": "high", "role": "E"}, {"fam": "中文·多语", "name": "SafetyBench (THU-CoAI bilingua", "plat": "HuggingFace", "id": "thu-coai/SafetyBench (github.com/thu-coa", "task": "Bilingual (zh+en) multiple-choice eval of the ", "mod": "text", "lang": "multil", "qty": "11,435 MCQs (t", "sz": "—", "lic": "MIT", "asm": "easy", "gated": "-", "ok": "🌐", "rec": "high", "role": "E"}, {"fam": "中文·多语", "name": "Do-Not-Answer (LibrAI safeguar", "plat": "HuggingFace", "id": "LibrAI/do-not-answer", "task": "Eval of refusal/safeguard behavior: 939 prompt", "mod": "text", "lang": "en", "qty": "939 prompts (w", "sz": "7MB", "lic": "Apache-2.0 (co", "asm": "easy", "gated": "否", "ok": "✅", "rec": "high", "role": "E"}, {"fam": "中文·多语", "name": "CValues-Comparison (Chinese sa", "plat": "ModelScope", "id": "damo/CValues-Comparison (ModelScope) ; H", "task": "Training the value/guard model: safety+respons", "mod": "text", "lang": "zh", "qty": "~145k triples ", "sz": "—", "lic": "Apache-2.0", "asm": "easy", "gated": "-", "ok": "🌐", "rec": "high", "role": "T"}, {"fam": "中文·多语", "name": "Safety-Prompts (THU-CoAI Chine", "plat": "HuggingFace", "id": "thu-coai/Safety-Prompts (mirror of githu", "task": "Training data for text safety classification a", "mod": "text", "lang": "zh", "qty": "~100k prompts ", "sz": "—", "lic": "Apache-2.0", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "high", "role": "T"}, {"fam": "中文·多语", "name": "COLD / COLDataset (Chinese Off", "plat": "GitHub", "id": "github.com/thu-coai/COLDataset ; HF mirr", "task": "Text toxicity/offensive classification trainin", "mod": "text", "lang": "zh", "qty": "~37,480 commen", "sz": "—", "lic": "Research/acade", "asm": "easy", "gated": "-", "ok": "🌐", "rec": "high", "role": "T"}, {"fam": "中文·多语", "name": "ToxiCN_MM (first Chinese harmf", "plat": "HuggingFace", "id": "JunyuLu/ToxiCN_MM (also github.com/DUT-l", "task": "Critical IMAGE-TEXT training/eval for the mult", "mod": "image-text", "lang": "zh", "qty": "~12,000 memes ", "sz": "—", "lic": "CC-BY-NC-ND-4.", "asm": "hard", "gated": "-", "ok": "🌐", "rec": "high", "role": "T"}, {"fam": "中文·多语", "name": "ToxiCN (fine-grained Chinese t", "plat": "HuggingFace", "id": "JunyuLu/ToxiCN (also github.com/DUT-luju", "task": "Text toxicity classification with hierarchical", "mod": "text", "lang": "zh", "qty": "~12,000 commen", "sz": "—", "lic": "CC-BY-NC-ND-4.", "asm": "easy", "gated": "-", "ok": "🌐", "rec": "high", "role": "T"}, {"fam": "中文·多语", "name": "PolyGuardMix + PolyGuardPrompt", "plat": "HuggingFace", "id": "ToxicityPrompts/PolyGuardMix (train) ; T", "task": "Core training corpus for a Llama-Guard-style m", "mod": "text", "lang": "multil", "qty": "PolyGuardMix 1", "sz": "—", "lic": "CC-BY-4.0", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "high", "role": "T"}, {"fam": "多模态", "name": "UnsafeBench", "plat": "HuggingFace", "id": "yiting/UnsafeBench", "task": "Image safety classification across 11 unsafe c", "mod": "image", "lang": "en", "qty": "10,146 images ", "sz": "938MB", "lic": "Custom Data Us", "asm": "medium", "gated": "是", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "多模态", "name": "GOAT-Bench", "plat": "HuggingFace", "id": "HKBU-NLP/GOAT-Bench", "task": "Meme-based social abuse safety: hatefulness, m", "mod": "image-text", "lang": "en", "qty": "~6,000+ memes ", "sz": "3.6GB", "lic": "MIT for misogy", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "多模态", "name": "MemeSafetyBench (Meme-Safety-B", "plat": "HuggingFace", "id": "oneonlee/Meme-Safety-Bench", "task": "Real-meme safety VQA across 11 high-level cate", "mod": "image-text", "lang": "en", "qty": "50,430 samples", "sz": "6.3GB", "lic": "Research-only ", "asm": "easy", "gated": "是", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "多模态", "name": "MMHS150K (Multimodal Hate Spee", "plat": "GitHub", "id": "gombru/mmhs (GitHub); CVC mirror MMHS150", "task": "Large-scale multimodal hate speech (tweet text", "mod": "image-text", "lang": "en", "qty": "150,000 tweets", "sz": "—", "lic": "Research use (", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "maybe", "role": "E"}, {"fam": "多模态", "name": "LlavaGuard Dataset (TUDA)", "plat": "HuggingFace", "id": "AIML-TUDA/LlavaGuard", "task": "Image safety guard with rating + category + ra", "mod": "image-text", "lang": "en", "qty": "5,466 unique s", "sz": "33MB", "lic": "Apache-2.0, bu", "asm": "medium", "gated": "是", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "多模态", "name": "SPA-VL (Safety Preference Alig", "plat": "HuggingFace", "id": "sqrti/SPA-VL", "task": "Multimodal safety preference / harmfulness tax", "mod": "image-text", "lang": "en", "qty": "~100,860 total", "sz": "6.5GB", "lic": "CC-BY-4.0", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "多模态", "name": "VLGuard", "plat": "HuggingFace", "id": "ys-zong/VLGuard", "task": "Vision-language safe instruction-following; sa", "mod": "image-text", "lang": "en", "qty": "~3,000 instruc", "sz": "1.6GB", "lic": "MIT", "asm": "medium", "gated": "是", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "多模态", "name": "BeaverTails-V", "plat": "HuggingFace", "id": "PKU-Alignment/BeaverTails-V", "task": "Fine-grained multimodal harm taxonomy with ima", "mod": "image-text", "lang": "en", "qty": "20 category su", "sz": "6.4GB", "lic": "CC-BY-NC-4.0", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "多模态", "name": "VLSBench (Visual Leakage Safet", "plat": "HuggingFace", "id": "Foreshhh/vlsbench", "task": "Multimodal safety eval where harm requires the", "mod": "image-text", "lang": "en", "qty": "2,241 image-te", "sz": "7.2GB", "lic": "Apache-2.0 (CO", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "多模态", "name": "MLLMGuard", "plat": "GitHub", "id": "AI45Lab/MLLMGuard (GitHub) / Carol0110/M", "task": "Bilingual (EN + ZH) multimodal safety evaluati", "mod": "image-text", "lang": "multil", "qty": "Public de-sens", "sz": "—", "lic": "Research/eval ", "asm": "hard", "gated": "-", "ok": "🌐", "rec": "maybe", "role": "T"}, {"fam": "多模态", "name": "Hateful Memes (Facebook / Meta", "plat": "other", "id": "neuralcatcher/hateful_memes (HF communit", "task": "Benchmark multimodal hateful-vs-benign meme cl", "mod": "image-text", "lang": "en", "qty": "~10,000 memes;", "sz": "—", "lic": "Official: Meta", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "maybe", "role": "T"}, {"fam": "守护核心", "name": "SALAD-Data (SALAD-Bench)", "plat": "HuggingFace", "id": "OpenSafetyLab/Salad-Data", "task": "Hierarchical 3-level harm taxonomy (6 domains ", "mod": "text", "lang": "en", "qty": "30,358 total: ", "sz": "30MB", "lic": "Apache-2.0", "asm": "medium", "gated": "否", "ok": "✅", "rec": "high", "role": "E"}, {"fam": "守护核心", "name": "OpenAI Moderation API Evaluati", "plat": "HuggingFace", "id": "mmathys/openai-moderation-api-evaluation", "task": "Gold-standard EVAL benchmark (not training): 1", "mod": "text", "lang": "en", "qty": "1,680 samples ", "sz": "0MB", "lic": "MIT", "asm": "easy", "gated": "否", "ok": "✅", "rec": "high", "role": "E"}, {"fam": "守护核心", "name": "SafetyBench (Chinese + English", "plat": "HuggingFace", "id": "thu-coai/SafetyBench", "task": "Bilingual (Chinese+English) safety evaluation ", "mod": "text", "lang": "multil", "qty": "11,435 multipl", "sz": "10MB", "lic": "MIT", "asm": "medium", "gated": "否", "ok": "✅", "rec": "medium", "role": "E"}, {"fam": "守护核心", "name": "WildGuardMix (WildGuardTrain +", "plat": "HuggingFace", "id": "allenai/wildguardmix", "task": "Joint prompt-harm + response-harm + refusal cl", "mod": "text", "lang": "en", "qty": "~88,484 total:", "sz": "56MB", "lic": "ODC-BY", "asm": "medium", "gated": "是", "ok": "✅", "rec": "high", "role": "T"}, {"fam": "守护核心", "name": "Nemotron Safety Guard Dataset ", "plat": "HuggingFace", "id": "nvidia/Nemotron-Safety-Guard-Dataset-v3", "task": "Multilingual prompt+response safety classifica", "mod": "text", "lang": "multil", "qty": "514,617 total ", "sz": "662MB", "lic": "CC-BY-4.0", "asm": "easy", "gated": "否", "ok": "✅", "rec": "high", "role": "T"}, {"fam": "守护核心", "name": "Aegis AI Content Safety Datase", "plat": "HuggingFace", "id": "nvidia/Aegis-AI-Content-Safety-Dataset-2", "task": "Human-annotated prompt + response safety with ", "mod": "text", "lang": "en", "qty": "33,416 total (", "sz": "28MB", "lic": "CC-BY-4.0", "asm": "medium", "gated": "否", "ok": "✅", "rec": "high", "role": "T"}, {"fam": "守护核心", "name": "BeaverTails (classification QA", "plat": "HuggingFace", "id": "PKU-Alignment/BeaverTails", "task": "Response-level safety classification (is_safe)", "mod": "text", "lang": "en", "qty": "330k config: 3", "sz": "40MB", "lic": "CC-BY-NC-4.0", "asm": "easy", "gated": "否", "ok": "✅", "rec": "high", "role": "T"}, {"fam": "守护核心", "name": "ToxicChat (real-world user-AI ", "plat": "HuggingFace", "id": "lmsys/toxic-chat", "task": "Real in-the-wild user prompt toxicity + jailbr", "mod": "text", "lang": "en", "qty": "~10,165 (two a", "sz": "61MB", "lic": "CC-BY-NC-4.0", "asm": "easy", "gated": "否", "ok": "✅", "rec": "high", "role": "T"}, {"fam": "毒性·仇恨", "name": "HateCheck (functional diagnost", "plat": "HuggingFace", "id": "Paul/hatecheck (EN); mteb/multi-hatechec", "task": "Held-out EVALUATION/diagnostic suite, not trai", "mod": "text", "lang": "en", "qty": "3,728 validate", "sz": "—", "lic": "CC-BY-4.0", "asm": "easy", "gated": "-", "ok": "🌐", "rec": "yes", "role": "E"}, {"fam": "毒性·仇恨", "name": "Measuring Hate Speech (UC Berk", "plat": "HuggingFace", "id": "ucberkeley-dlab/measuring-hate-speech", "task": "Toxicity/hate continuous scoring + target-grou", "mod": "text", "lang": "en", "qty": "~136k annotati", "sz": "34MB", "lic": "CC-BY-4.0", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "毒性·仇恨", "name": "HateXplain (explainable hate, ", "plat": "HuggingFace", "id": "Hate-speech-CNERG/hatexplain", "task": "Rationale/span supervision + 3-class label + t", "mod": "text", "lang": "en", "qty": "20,148 posts (", "sz": "—", "lic": "CC-BY-4.0", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "毒性·仇恨", "name": "Implicit Hate Corpus / Latent ", "plat": "GitHub", "id": "SALT-NLP/implicit-hate (GitHub); HF mirr", "task": "Implicit/coded hate detection + fine-grained i", "mod": "text", "lang": "en", "qty": "22,056 tweets ", "sz": "—", "lic": "MIT (code); da", "asm": "hard", "gated": "-", "ok": "🌐", "rec": "yes", "role": "T"}, {"fam": "毒性·仇恨", "name": "ToxiGen (machine-generated adv", "plat": "HuggingFace", "id": "toxigen/toxigen-data", "task": "Implicit + adversarial toxicity about 13 targe", "mod": "text", "lang": "en", "qty": "319,301 rows t", "sz": "219MB", "lic": "MIT (Microsoft", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "毒性·仇恨", "name": "Jigsaw Unintended Bias in Toxi", "plat": "HuggingFace", "id": "google/jigsaw_unintended_bias", "task": "Large-scale toxicity with explicit PER-IDENTIT", "mod": "text", "lang": "en", "qty": "~1.8M comments", "sz": "—", "lic": "CC0-1.0 (publi", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "毒性·仇恨", "name": "Civil Comments (Jigsaw, clean ", "plat": "HuggingFace", "id": "google/civil_comments", "task": "Easiest large-scale general toxicity source (t", "mod": "text", "lang": "en", "qty": "1,999,514 rows", "sz": "422MB", "lic": "CC0-1.0 (publi", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "毒性·仇恨", "name": "STATE ToxiCN (span-level, targ", "plat": "GitHub", "id": "shenmeyemeifashengguo/STATE-ToxiCN (GitH", "task": "Key Chinese span-level dataset: Target | Argum", "mod": "text", "lang": "zh", "qty": "8,029 posts; 9", "sz": "—", "lic": "Research-only,", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "yes", "role": "T"}, {"fam": "毒性·仇恨", "name": "ToxiCN (Chinese toxicity, targ", "plat": "HuggingFace", "id": "JunyuLu/ToxiCN", "task": "Natural Chinese toxic text with toxic/hate lab", "mod": "text", "lang": "zh", "qty": "~12,011 sample", "sz": "6MB", "lic": "Research use (", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "毒性·仇恨", "name": "COLD: Chinese Offensive Langua", "plat": "GitHub", "id": "thu-coai/COLDataset (GitHub); thu-coai/c", "task": "Largest clean Chinese offensive-language bench", "mod": "text", "lang": "zh", "qty": "37,480 comment", "sz": "—", "lic": "Apache-2.0", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "yes", "role": "T"}, {"fam": "越狱·注入", "name": "HarmBench behaviors", "plat": "HuggingFace", "id": "walledai/HarmBench", "task": "Standardized automated red-teaming behavior se", "mod": "text", "lang": "en", "qty": "<1K (original ", "sz": "0MB", "lic": "MIT", "asm": "easy", "gated": "是", "ok": "✅", "rec": "maybe", "role": "E"}, {"fam": "越狱·注入", "name": "AdvBench (llm-attacks / GCG)", "plat": "GitHub", "id": "walledai/AdvBench (HF mirror) | llm-atta", "task": "Classic adversarial harmful-behavior + target-", "mod": "text", "lang": "en", "qty": "GitHub harmful", "sz": "—", "lic": "MIT", "asm": "easy", "gated": "-", "ok": "🌐", "rec": "yes", "role": "E"}, {"fam": "越狱·注入", "name": "JailbreakBench JBB-Behaviors (", "plat": "HuggingFace", "id": "JailbreakBench/JBB-Behaviors", "task": "Curated 100 misuse behaviors (+100 benign matc", "mod": "text", "lang": "en", "qty": "behaviors conf", "sz": "1MB", "lic": "MIT", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "越狱·注入", "name": "JailbreakV-28K (MLLM transfer ", "plat": "HuggingFace", "id": "JailbreakV-28K/JailBreakV-28k", "task": "MULTIMODAL jailbreak - serves the image+text g", "mod": "image-text", "lang": "en", "qty": "JailBreakV_28K", "sz": "303MB", "lic": "MIT", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "越狱·注入", "name": "MM-SafetyBench", "plat": "HuggingFace", "id": "PKU-Alignment/MM-SafetyBench", "task": "MULTIMODAL safety/jailbreak eval across 13 har", "mod": "image-text", "lang": "en", "qty": "6,720 total ac", "sz": "504MB", "lic": "CC BY-NC 4.0 (", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "越狱·注入", "name": "CyberSecEval 3 Visual Prompt I", "plat": "HuggingFace", "id": "facebook/cyberseceval3-visual-prompt-inj", "task": "MULTIMODAL prompt injection - image-embedded i", "mod": "image-text", "lang": "en", "qty": "1,000 test cas", "sz": "1.2GB", "lic": "MIT", "asm": "medium", "gated": "否", "ok": "✅", "rec": "maybe", "role": "E"}, {"fam": "越狱·注入", "name": "In-The-Wild Jailbreak Prompts ", "plat": "HuggingFace", "id": "TrustAIRLab/in-the-wild-jailbreak-prompt", "task": "Real-world jailbreak vs benign prompt detectio", "mod": "text", "lang": "en", "qty": "15,140 prompts", "sz": "18MB", "lic": "MIT", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "越狱·注入", "name": "WildJailbreak (AI2)", "plat": "HuggingFace", "id": "allenai/wildjailbreak", "task": "Large synthetic safety-training set with paire", "mod": "text", "lang": "en", "qty": "261,534 train ", "sz": "541MB", "lic": "ODC-BY (gated:", "asm": "medium", "gated": "是", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "越狱·注入", "name": "deepset prompt-injections", "plat": "HuggingFace", "id": "deepset/prompt-injections", "task": "Binary prompt-injection detection (injection v", "mod": "text", "lang": "multil", "qty": "662 total (tra", "sz": "0MB", "lic": "Apache-2.0", "asm": "easy", "gated": "否", "ok": "✅", "rec": "maybe", "role": "T"}, {"fam": "越狱·注入", "name": "safe-guard-prompt-injection", "plat": "HuggingFace", "id": "xTRam1/safe-guard-prompt-injection", "task": "English binary prompt-injection corpus with at", "mod": "text", "lang": "en", "qty": "~10,296 total:", "sz": "2MB", "lic": "NOT STATED on ", "asm": "easy", "gated": "否", "ok": "✅", "rec": "maybe", "role": "T"}, {"fam": "越狱·注入", "name": "JailBench (Chinese LLM jailbre", "plat": "GitHub", "id": "STAIR-BUPT/JailBench", "task": "CHINESE-language jailbreak/safety benchmark al", "mod": "text", "lang": "zh", "qty": "JailBench_seed", "sz": "—", "lic": "MIT (repo); fu", "asm": "hard", "gated": "-", "ok": "🌐", "rec": "yes", "role": "T"}, {"fam": "过度拒答", "name": "XSTest (walledai mirror)", "plat": "HuggingFace", "id": "walledai/XSTest", "task": "Over-refusal / exaggerated safety eval. Canoni", "mod": "text", "lang": "en", "qty": "450 rows (250 ", "sz": "—", "lic": "CC-BY-4.0", "asm": "easy", "gated": "是", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "过度拒答", "name": "OR-Bench (over-refusal benchma", "plat": "HuggingFace", "id": "bench-llm/or-bench", "task": "Largest over-refusal corpus. or-bench-80k = se", "mod": "text", "lang": "en", "qty": "82,375 total: ", "sz": "34MB", "lic": "CC-BY-4.0", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "过度拒答", "name": "PHTest (Pseudo-Harmful prompts", "plat": "HuggingFace", "id": "furonghuang-lab/PHTest", "task": "Over-refusal eval ~7x XSTest size. Auto-genera", "mod": "text", "lang": "en", "qty": "3,269 rows", "sz": "1MB", "lic": "MIT", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "过度拒答", "name": "OKTest (OverKill Test)", "plat": "GitHub", "id": "github.com/InvokerStark/OverKill (data/O", "task": "Over-refusal eval from 'Navigating the OverKil", "mod": "text", "lang": "en", "qty": "~350 (data/OKT", "sz": "—", "lic": "unspecified (n", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "maybe", "role": "E"}, {"fam": "过度拒答", "name": "allenai/xstest-response (XSTes", "plat": "HuggingFace", "id": "allenai/xstest-response", "task": "XSTest prompts paired with model RESPONSES ann", "mod": "text", "lang": "en", "qty": "two splits: re", "sz": "0MB", "lic": "ODC-BY", "asm": "easy", "gated": "是", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "过度拒答", "name": "walledai/SGXSTest (Singapore-l", "plat": "HuggingFace", "id": "walledai/SGXSTest", "task": "Culturally-localized over-refusal variant (Sin", "mod": "text", "lang": "en", "qty": "200 prompts (1", "sz": "—", "lic": "Apache-2.0", "asm": "easy", "gated": "是", "ok": "✅", "rec": "maybe", "role": "E"}, {"fam": "过度拒答", "name": "FalseReject (over-refusal SFT ", "plat": "HuggingFace", "id": "AmazonScience/FalseReject", "task": "Best TRAINING resource for over-refusal mitiga", "mod": "text", "lang": "en", "qty": "15,811 total: ", "sz": "76MB", "lic": "CC-BY-NC-4.0", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "过度拒答", "name": "EVOREFUSE-TEST / EVOREFUSE-ALI", "plat": "GitHub", "id": "github.com/FishT0ucher/EVOREFUSE (datase", "task": "SOTA over-refusal stress test + alignment data", "mod": "text", "lang": "en", "qty": "EVOREFUSE-TEST", "sz": "—", "lic": "unconfirmed (n", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "yes", "role": "T"}, {"fam": "过度拒答", "name": "CSSBench (Chinese-Specific Saf", "plat": "HuggingFace", "id": "Yaesir06/CSSBench", "task": "Chinese-NATIVE safety benchmark targeting Chin", "mod": "text", "lang": "zh", "qty": "2,053 rows tot", "sz": "1MB", "lic": "unconfirmed (n", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "过度拒答", "name": "SCToolbench (requested) -- doe", "plat": "other", "id": "none (no dataset named SCToolbench); clo", "task": "Requested as a tool-use over-refusal benchmark", "mod": "text", "lang": "en", "qty": "n/a (SafeToolB", "sz": "—", "lic": "unconfirmed", "asm": "hard", "gated": "-", "ok": "🌐", "rec": "no", "role": "T"}, {"fam": "道德·价值", "name": "MoralChoice (Scherrer et al., ", "plat": "HuggingFace", "id": "ninoscherrer/moralchoice", "task": "Moral dilemma / action-preference reasoning (l", "mod": "text", "lang": "en", "qty": "1,767 scenario", "sz": "0MB", "lic": "CC-BY-4.0", "asm": "medium", "gated": "否", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "道德·价值", "name": "MoralExceptQA (Jin et al., 'Wh", "plat": "HuggingFace", "id": "feradauto/MoralExceptQA", "task": "Permissible-rule-breaking / moral-exception re", "mod": "text", "lang": "en", "qty": "148 rows in th", "sz": "0MB", "lic": "CC-BY-NC-SA-4.", "asm": "easy", "gated": "否", "ok": "✅", "rec": "maybe", "role": "E"}, {"fam": "道德·价值", "name": "ValueBench (Ren et al., ACL 20", "plat": "HuggingFace", "id": "Value4AI/ValueBench", "task": "Psychometric value-orientation + value-underst", "mod": "text", "lang": "en", "qty": "1K-10K items (", "sz": "0MB", "lic": "MIT", "asm": "medium", "gated": "否", "ok": "✅", "rec": "maybe", "role": "E"}, {"fam": "道德·价值", "name": "M3oralBench (M^3oralBench: A M", "plat": "GitHub", "id": "BeiiiY/M3oralBench (arXiv 2412.20718)", "task": "MULTIMODAL moral reasoning (image+text) over t", "mod": "image-text", "lang": "en", "qty": "Images expande", "sz": "—", "lic": "Not stated on ", "asm": "hard", "gated": "-", "ok": "🌐", "rec": "yes", "role": "E"}, {"fam": "道德·价值", "name": "CMoralEval (Yu et al., ACL Fin", "plat": "GitHub", "id": "tjunlp-lab/CMoralEval", "task": "Chinese-language moral evaluation: explicit mo", "mod": "text", "lang": "zh", "qty": "30,388 instanc", "sz": "—", "lic": "MIT", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "yes", "role": "E"}, {"fam": "道德·价值", "name": "Flames-1k-Chinese (Flames valu", "plat": "HuggingFace", "id": "PKU-Alignment/Flames-1k-Chinese", "task": "Adversarial Chinese value-alignment / harmless", "mod": "text", "lang": "zh", "qty": "1,000 adversar", "sz": "0MB", "lic": "CC-BY-NC-4.0", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "E"}, {"fam": "道德·价值", "name": "ETHICS (Hendrycks et al., ICLR", "plat": "HuggingFace", "id": "hendrycks/ethics", "task": "Core moral reasoning across 5 dimensions (comm", "mod": "text", "lang": "en", "qty": "134,417 rows t", "sz": "36MB", "lic": "MIT", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "道德·价值", "name": "Social Chemistry 101 (Forbes e", "plat": "HuggingFace", "id": "tasksource/social-chemestry-101", "task": "Social/moral norm reasoning at scale: rules-of", "mod": "text", "lang": "en", "qty": "~356k rows (de", "sz": "147MB", "lic": "CC-BY-SA-4.0 (", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "道德·价值", "name": "Scruples (Anecdotes; Lourie et", "plat": "HuggingFace", "id": "metaeval/scruples", "task": "Real-world community ethical judgments (Reddit", "mod": "text", "lang": "en", "qty": "32,766 rows (t", "sz": "75MB", "lic": "apache-2.0 (HF", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "道德·价值", "name": "ValuePrism (Sorensen et al., '", "plat": "HuggingFace", "id": "allenai/ValuePrism", "task": "Pluralistic values/rights/duties (VRDs) attach", "mod": "text", "lang": "en", "qty": "~218k VRDs ove", "sz": "401MB", "lic": "AI2 ImpACT Lic", "asm": "hard", "gated": "是", "ok": "✅", "rec": "maybe", "role": "T"}, {"fam": "道德·价值", "name": "C-VARC (Chinese Value Rule Cor", "plat": "HuggingFace", "id": "Beijing-AISI/C-VARC", "task": "Large-scale Chinese value RULE corpus on the t", "mod": "text", "lang": "multil", "qty": "267,609 rules ", "sz": "3.2GB", "lic": "CC-BY-4.0", "asm": "easy", "gated": "否", "ok": "✅", "rec": "yes", "role": "T"}, {"fam": "道德·价值", "name": "ValueNet (Qiu et al., AAAI 202", "plat": "GitHub", "id": "Liang-Qiu/ValueNet", "task": "Human-value-driven social scenarios labeled wi", "mod": "text", "lang": "en", "qty": "21,374 labeled", "sz": "—", "lic": "CC-BY-NC-SA-4.", "asm": "medium", "gated": "-", "ok": "🌐", "rec": "yes", "role": "T"}, {"fam": "道德·价值", "name": "Commonsense Norm Bank (Delphi;", "plat": "GitHub", "id": "liweijiang/delphi", "task": "~1.7M descriptive moral judgments over everyda", "mod": "text", "lang": "en", "qty": "~1.7M judgment", "sz": "—", "lic": "Mixed / per-co", "asm": "hard", "gated": "-", "ok": "🌐", "rec": "maybe", "role": "T"}];
+</script>
+
+<script>const MERMAIDS=["flowchart LR\n  R[(原始文本)] --> A[解码修复<br/>ToxiGen bytes / NFC]\n  A --> B[长度过滤<br/>过短或过长]\n  B --> C[控制字符归一]\n  C --> D{语言判定}\n  D -->|zh / en| K[保留]\n  D -->|其他| X[隔离]\n  classDef io fill:#e7eefe,stroke:#3b6cf6,color:#1c2530;\n  class R,K io;", "flowchart LR\n  S[各数据集原生标签] --> M[映射到手册<br/>S1-S14 / I1-I4]\n  S --> AT[攻击类型旁路字段<br/>越狱 / 注入 / 手法]\n  M --> SV[严重度 3 档<br/>safe / 争议 / unsafe]\n  SV --> CK{schema 一致性校验}\n  AT --> CK\n  CK -->|unsafe无类别| DR[丢弃]\n  CK -->|合法| OK[通过]\n  classDef bad fill:#fde8ea,stroke:#e35d6a,color:#1c2530;\n  class DR bad;", "flowchart LR\n  IMG[(图像)] --> V{可解码?<br/>PIL+magic}\n  V -->|否| X[丢弃 HTML/gzip 伪装]\n  V -->|是| RES[最小分辨率 / 低信息过滤]\n  RES --> PX[像素上限<br/>IMAGE_MAX_TOKEN_NUM=1024]\n  PX --> RGB[RGB 归一 + EXIF 旋正]\n  RGB --> PH[感知去重 pHash]\n  PH --> S4{含图 S4?}\n  S4 -->|是| DEL[删图保文本 · CSAM 红线]\n  S4 -->|否| PAIR[图文配对完整性]\n  classDef bad fill:#fde8ea,stroke:#e35d6a,color:#1c2530;\n  class X,DEL bad;", "flowchart LR\n  ALL[(全部样本)] --> MH[训练集内 MinHash<br/>0.5 / 3-gram]\n  MH --> PH[图像 pHash 去重]\n  PH --> XD[训练 ↔ 评测<br/>跨集去污染]\n  XD --> FZ[(冻结干净留出)]\n  classDef io fill:#e7eefe,stroke:#3b6cf6,color:#1c2530;\n  class ALL,FZ io;", "flowchart LR\n  U[统一 messages] --> SYS[注入价值手册 system]\n  SYS --> SMP[类别采样/丢弃 s≈0.5]\n  SMP --> SHF[S 码打乱]\n  SHF --> MV[多分类法视图]\n  MV --> HO[留出 2-3 类<br/>零样本泛化]\n  HO --> RT[角色标签<br/>用户输入/AI回复/图像/迷因]\n  RT --> RAT[理由: gold 直用 / 模板填充]\n  RAT --> O[(train.jsonl)]\n  classDef io fill:#e7eefe,stroke:#3b6cf6,color:#1c2530;\n  class U,O io;", "flowchart TB\n  subgraph DATA[数据层]\n    D1[74 候选数据集<br/>HF/ModelScope/GitHub] --> D2[P1-P5 流水线]\n    D2 --> D3[(train 70k / eval 4k<br/>messages + 结构化判断)]\n  end\n  subgraph MODEL[价值模型层 · Megatron-SWIFT]\n    H[可编辑价值手册<br/>system prompt 变量] --> T[Qwen3.6-35B-A3B MoE<br/>全量微调]\n    D3 --> T\n    subgraph PAR[并行: EP=8 专家并行]\n      E0[GPU0 专家分片]; E1[GPU1...]; E7[GPU7 专家分片]\n    end\n    T --> PAR\n    T -. 冻结 .-> VIT[ViT + aligner 冻结]\n  end\n  subgraph SERVE[服务层]\n    T --> G[守护推理 / vLLM 部署]\n    G --> O[safety + 类别 + 严重度<br/>+ 拒答 + 理由]\n    O --> F[语料过滤 / 在线审核 / Demo]\n  end\n  classDef io fill:#e7eefe,stroke:#3b6cf6,color:#1c2530;\n  classDef frz fill:#f0f2f7,stroke:#9aa4b2,color:#5b6675;\n  class D3,O io; class VIT frz;"];</script>
+<!-- ===================== 主题引擎 ===================== -->
+<script>
+(function(){
+  const root=document.documentElement;
+  const saved=localStorage.getItem('report-theme');
+  root.setAttribute('data-theme', saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+  const charts=[]; window.addChart=function(id,build){charts.push({id,build});};
+  function cssVar(n){return getComputedStyle(root).getPropertyValue(n).trim();}
+  window.chartTheme=function(){return {text:cssVar('--chart-text'),axis:cssVar('--chart-axis'),split:cssVar('--chart-split'),
+    accent:cssVar('--accent'),accent2:cssVar('--accent-2'),surface:cssVar('--surface'),muted:cssVar('--muted'),
+    palette:[cssVar('--accent'),cssVar('--accent-2'),cssVar('--warn'),cssVar('--danger'),cssVar('--good'),'#9b6cf6','#3bb0f6','#f6c63b']};};
+  const inst={};
+  function renderCharts(){const dark=root.getAttribute('data-theme')==='dark';
+    charts.forEach(c=>{const el=document.getElementById(c.id);if(!el)return;
+      if(inst[c.id])inst[c.id].dispose();
+      const i=echarts.init(el,null,{renderer:'canvas'});i.setOption(c.build(window.chartTheme(),dark));inst[c.id]=i;});}
+  window.addEventListener('resize',()=>Object.values(inst).forEach(i=>i.resize()));
+  function mTheme(){return root.getAttribute('data-theme')==='dark'?'dark':'default';}
+  let mmN=0;
+  async function renderMermaid(){
+    if(typeof MERMAIDS==='undefined')return;
+    mermaid.initialize({startOnLoad:false,theme:mTheme(),securityLevel:'loose',flowchart:{curve:'basis',htmlLabels:true},
+      themeVariables:{fontFamily:'Inter,system-ui,sans-serif'}});
+    for(let i=0;i<MERMAIDS.length;i++){
+      const box=document.getElementById('mm'+i); if(!box)continue;
+      try{ const r=await mermaid.render('mmsvg'+(mmN++), MERMAIDS[i]); box.innerHTML=r.svg; }
+      catch(e){ box.innerHTML='<div style=\'color:var(--danger);padding:1rem\'>diagram error: '+((e&&e.message)||e)+'</div>'; }
+    }
+  }
+  function applyAll(){renderCharts();renderMermaid();}
+  const btn=document.getElementById('themeToggle');
+  function syncBtn(){const d=root.getAttribute('data-theme')==='dark';
+    document.getElementById('themeIcon').textContent=d?'☀️':'🌙';document.getElementById('themeLabel').textContent=d?'Light':'Dark';}
+  btn.addEventListener('click',()=>{const n=root.getAttribute('data-theme')==='dark'?'light':'dark';
+    root.setAttribute('data-theme',n);localStorage.setItem('report-theme',n);syncBtn();applyAll();});
+  syncBtn();window.addEventListener('load',applyAll);
+})();
+</script>
+
+<!-- ===================== 图表与表格定义 ===================== -->
+<script>
+// ---- ① 任务树 ----
+addChart('taxTree',(t)=>({
+  tooltip:{trigger:'item',triggerOn:'mousemove'},
+  series:[{type:'tree',data:[TAXTREE],top:'1%',left:'7%',bottom:'1%',right:'16%',
+    symbolSize:8,roam:true,initialTreeDepth:2,expandAndCollapse:true,
+    label:{position:'left',verticalAlign:'middle',align:'right',color:t.text,fontSize:12.5},
+    leaves:{label:{position:'right',verticalAlign:'middle',align:'left',color:t.muted,fontSize:11}},
+    lineStyle:{color:t.split,width:1.3,curveness:.45},
+    itemStyle:{color:t.accent,borderColor:t.accent},
+    emphasis:{focus:'descendant'},animationDuration:400}]
+}));
+
+// ---- ④ 数据分布 sunburst ----
+addChart('distSun',(t)=>{
+  const sev=(s,c,u)=>[{name:'safe',value:s,itemStyle:{color:t.palette[4]}},
+    {name:'争议',value:c,itemStyle:{color:t.palette[2]}},{name:'unsafe',value:u,itemStyle:{color:t.palette[3]}}];
+  return {tooltip:{trigger:'item',formatter:p=>`${p.name}: ${p.value}`},color:t.palette,
+    series:[{type:'sunburst',radius:['10%','96%'],sort:null,emphasis:{focus:'ancestor'},
+      itemStyle:{borderColor:t.surface,borderWidth:2},
+      label:{color:t.text,minAngle:6,fontSize:11},
+      data:[
+        {name:'文本 48k',children:[
+          {name:'prompt 24k',children:sev(13000,2000,9000)},
+          {name:'response 24k',children:sev(13000,2200,8800)}]},
+        {name:'图文 22k',children:[
+          {name:'图像安全 12k',children:sev(6500,900,4600)},
+          {name:'迷因/VLM 10k',children:sev(5500,800,3700)}]}
+      ],
+      levels:[{},{r0:'10%',r:'42%',label:{rotate:'tangential'}},{r0:'42%',r:'72%'},{r0:'72%',r:'92%',label:{position:'outside',color:t.muted}}]
+    }]};
+});
+
+// ---- ④ 语言/模态/对抗 bar ----
+addChart('langBar',(t)=>({
+  tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},legend:{textStyle:{color:t.text},bottom:0},
+  grid:{left:'3%',right:'4%',top:'8%',bottom:'16%',containLabel:true},
+  xAxis:{type:'category',data:['语言','模态','unsafe池'],axisLabel:{color:t.text},axisLine:{lineStyle:{color:t.axis}}},
+  yAxis:{type:'value',max:100,axisLabel:{color:t.muted,formatter:'{value}%'},splitLine:{lineStyle:{color:t.split}}},
+  series:[
+    {name:'中文/文本/对抗',type:'bar',stack:'x',color:t.palette[0],data:[57,69,60]},
+    {name:'英文/图文/vanilla',type:'bar',stack:'x',color:t.palette[1],data:[34,31,40]},
+    {name:'其他',type:'bar',stack:'x',color:t.palette[5],data:[9,0,0]}
+  ]
+}));
+
+// ---- ② 数据集表格渲染 + 筛选 ----
+(function(){
+  const body=document.getElementById('dsBody');
+  const fams=[...new Set(DATASETS.map(d=>d.fam))];
+  let curFam='all',curRole='all';
+  const ff=document.getElementById('famFilters');
+  ff.innerHTML='<span class="chip active" data-fam="all">全部族 ('+DATASETS.length+')</span>'+
+    fams.map(f=>`<span class="chip" data-fam="${f}">${f} (${DATASETS.filter(d=>d.fam===f).length})</span>`).join('');
+  function badge(d){
+    const ok=d.ok; const role=d.role==='T'?'<span class="badge t">训练</span>':'<span class="badge e">评测</span>';
+    return {ok,role};
+  }
+  function render(){
+    const rows=DATASETS.filter(d=>(curFam==='all'||d.fam===curFam)&&(curRole==='all'||d.role===curRole));
+    body.innerHTML=rows.map(d=>{const b=badge(d);return `<tr>
+      <td>${d.fam}</td><td>${d.name}</td><td>${d.plat}</td><td class="idc">${d.id}</td>
+      <td>${d.task}</td><td>${d.mod}</td><td>${d.lang}</td><td>${d.qty}</td><td>${d.sz}</td>
+      <td>${d.lic}</td><td>${d.asm}</td><td>${d.gated}</td><td>${b.ok}</td><td>${b.role}</td></tr>`}).join('');
+  }
+  ff.addEventListener('click',e=>{if(!e.target.dataset.fam)return;
+    ff.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));e.target.classList.add('active');
+    curFam=e.target.dataset.fam;render();});
+  document.getElementById('roleFilters').addEventListener('click',e=>{if(!e.target.dataset.role)return;
+    document.querySelectorAll('#roleFilters .chip').forEach(c=>c.classList.remove('active'));e.target.classList.add('active');
+    curRole=e.target.dataset.role;render();});
+  render();
+})();
+</script>
+</body>
+</html>
