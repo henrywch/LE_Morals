@@ -134,7 +134,7 @@ function dataRose() {
     ['S5 诽谤',1053,'CV-2'],['S14 代码滥用',1044,'CV-5'],['S4 儿童性剥削',281,'CV-3'],
   ];
   render({
-    title:{ text:'训练集危害类别分布（按核心价值着色）', subtext:'共 68,752 条守护样本；计数为多标签命中（玫瑰图，面积编码数量）',
+    title:{ text:'训练集危害类别分布（按核心价值着色）', subtext:'共 68,752 条守护样本；多标签命中（玫瑰图，半径按数量压缩缩放以平衡视觉，标签为真实计数）',
       left:'center', top:12, textStyle:{ fontSize:21, fontWeight:'bold', fontFamily:SERIF },
       subtextStyle:{ fontSize:13, color:'#6b7280' } },
     graphic: (function(){
@@ -148,11 +148,13 @@ function dataRose() {
       return out;
     })(),
     series:[{
-      type:'pie', radius:[34,260], center:['50%','55%'], roseType:'area',
+      type:'pie', radius:[44,250], center:['50%','55%'], roseType:'area', minAngle:6,
       itemStyle:{ borderRadius:5, borderColor:'#fff', borderWidth:2 },
-      label:{ fontSize:12.5, color:'#374151', formatter:'{b}\n{c}' },
+      // radius ∝ value^(1/3): compresses the 46x count range to ~3.6x for a balanced look;
+      // true counts shown via the label formatter (p.data.real).
+      label:{ fontSize:12.5, color:'#374151', formatter:(p)=>`${p.name}\n${p.data.real.toLocaleString()}` },
       labelLine:{ length:8, length2:10 },
-      data: data.map(([n,v,cv])=>({ name:n, value:v, itemStyle:{ color:cvCol[cv] } }))
+      data: data.map(([n,v,cv])=>({ name:n, value:+Math.pow(v,1/3).toFixed(4), real:v, itemStyle:{ color:cvCol[cv] } }))
     }]
   }, 860, 760, path.join(FIG,'fig_data_rose.png'));
 }

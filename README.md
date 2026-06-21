@@ -7,12 +7,16 @@
 **Wang Cheng-hao (王宬皓)** · College of Computing and Intelligent Innovation, Fudan University
 
 [![Paper](https://img.shields.io/badge/Paper-PDF-b31b1b.svg)](doc/LE_Morals_paper.pdf)
+[![HF Model](https://img.shields.io/badge/🤗%20Model-Merged-ffce00.svg)](https://huggingface.co/henrywch2huggingface/LE_Morals-Guard-Qwen3.6-35B-A3B)
+[![HF Adapter](https://img.shields.io/badge/🤗%20LoRA-Adapter-ffce00.svg)](https://huggingface.co/henrywch2huggingface/LE_Morals-Guard-Qwen3.6-35B-A3B-LoRA)
 [![Base Model](https://img.shields.io/badge/Base-Qwen3.6--35B--A3B%20(MoE)-615ced.svg)](#-method)
 [![Modality](https://img.shields.io/badge/Modality-Text%20%2B%20Image-0aa.svg)](#-method)
 [![Language](https://img.shields.io/badge/Lang-中文%20%2B%20English-2563eb.svg)](#-results)
 [![License](https://img.shields.io/badge/Code-MIT-green.svg)](#-license)
 
 </div>
+
+> 🤗 **Models on Hugging Face:** [**merged model**](https://huggingface.co/henrywch2huggingface/LE_Morals-Guard-Qwen3.6-35B-A3B) (ready to load) · [**LoRA adapter**](https://huggingface.co/henrywch2huggingface/LE_Morals-Guard-Qwen3.6-35B-A3B-LoRA)
 
 > **TL;DR** — We fine-tune a natively-multimodal MoE model into a bilingual **content-guard** that filters
 > harmful text & images for training corpora. Its behavior is defined by an **editable, auditable value
@@ -149,9 +153,14 @@ final checkpoint is *not* optimal. We therefore select by held-out metrics, not 
 ## ⚙️ Installation
 
 ```bash
-git clone <your-repo-url> && cd LE_Morals
+git clone https://github.com/henrywch/LE_Morals && cd LE_Morals
 pip install -r requirements.txt          # inference / eval / data tools
 # Offline GPU box: build .venv-fast from a wheelhouse (see doc/OFFLINE_VENV.md)
+
+# Pretrained guard weights from Hugging Face 🤗
+hf download henrywch2huggingface/LE_Morals-Guard-Qwen3.6-35B-A3B     # merged (ready to load)
+# or the LoRA adapter only:
+# hf download henrywch2huggingface/LE_Morals-Guard-Qwen3.6-35B-A3B-LoRA
 ```
 
 Training uses **ms-swift 4.3.1 + DeepSpeed ZeRO-2 + flash-attn** on 8×H200 (bf16).
