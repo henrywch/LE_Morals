@@ -4,9 +4,12 @@ __pycache__/
 *$py.class
 *.egg-info/
 .ipynb_checkpoints/
-.venv/
+.venv*/
 venv/
 env/
+
+# ---- Offline wheelhouse (multi-GB; rebuilt via scripts/build_wheelhouse_fast.sh) ----
+wheelhouse_fast/
 
 # ---- Generated data (built by data/prepare; not source) ----
 data/processed/
@@ -53,9 +56,15 @@ main.pdf
 hf_token*
 *.key
 
+# ---- Internal session handoff / infra notes (NOT for public repo) ----
+# DOCS.md Appendix A holds air-gapped GPU-box access (gateway URLs, internal IP, key paths).
+# Delete this line if the repo is PRIVATE and you want the handoff included.
+doc/DOCS.md
+
 # ---- OS / editor ----
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
 *.swp
+.claude/

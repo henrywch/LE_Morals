@@ -9,7 +9,7 @@ ms-swift multimodal `messages` JSONL, applying simple filters:
   image: broken / too_small / aspect / pure_color / blurry / transparency-flatten
 
 Usage:
-  /tmp/sftvenv/bin/python data/prepare/assemble.py --base <Morals> [--cap-scale 0.1]
+  .venv/bin/python data/prepare/assemble.py --base <Morals> [--cap-scale 0.1]
 Output:
   sft/train/train.jsonl   sft/eval/eval.jsonl   sft/images/...(byte-extracted)   sft/datacard.md
 """

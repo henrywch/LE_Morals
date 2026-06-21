@@ -21,6 +21,31 @@
 
 ---
 
+## 0b. 离线（断网 GPU 机）部署 —— 本项目已就绪
+
+GPU 机**无外网**，但与本机共享 `/inspire`。所有依赖已在本机（有代理）装好并落在共享盘，GPU 机直接用，**训练时零联网**。
+
+**已就位（共享盘，GPU 机同路径可见）：**
+| 物料 | 路径 | 说明 |
+|---|---|---|
+| 训练环境 | `…/LE_Morals/.venv` | py3.12 + **torch 2.11.0+cu128（CUDA 12.8，兼容 12.9 驱动）** + **ms-swift 4.3.1** + transformers 5.12.1 + peft/accelerate/trl/qwen-vl-utils/timm/av/tensorboard |
+| 模型权重 | `…/public/data/models/Qwen3.6-35B-A3B` | 67GB，26 分片，已校验；config 离线可读，arch `qwen3_5_moe` 经 transformers 5.12.1 识别 ✓ |
+| 训练数据 | `…/Morals/sft/train/train_70k_mix.jsonl` | 已就位 |
+
+**GPU 机上运行（断网）：**
+```bash
+source /inspire/hdd/.../LE_Morals/.venv/bin/activate     # 共享盘上的环境
+cd /inspire/hdd/.../LE_Morals
+bash train/lora_sft.sh                                    # 默认即离线：见下
+```
+`lora_sft.sh` 的离线默认值（无需联网/编译）：`OFFLINE=1`（设 `HF_HUB_OFFLINE/TRANSFORMERS_OFFLINE`）、`MODEL=<本地权重路径>`、`ATTN_IMPL=sdpa`（不需 flash-attn）、`DEEPSPEED=none`（纯 DDP，不需编译 DeepSpeed 算子）、`PACKING=false`。LoRA 下 base 冻结（70GB/卡复制）适配 8×H200，DDP 即可。
+
+**为何不需 flash-attn / DeepSpeed**：LoRA 的 base 单卡放得下 → DDP 数据并行足够；SDPA 是 torch 内置注意力。二者都是断网机最难装（需编译/匹配）的依赖，已规避。若 GPU 机另装了 flash-attn，可 `ATTN_IMPL=flash_attn PACKING=true`；装了 deepspeed 可 `DEEPSPEED=train/ds_zero2.json` 提速。
+
+**可移植性注意**：`.venv` 依赖 GPU 机的系统 `python3.12` 与 glibc（同集群镜像即可，本机 glibc 2.39）。若 GPU 机镜像不同导致 `.venv` 无法 activate，**推荐用可移植 wheelhouse 兜底**：本机预下全部 wheel 到 `wheelhouse_fast/`，GPU 机用其本地 `python3.12` 重建 `.venv-fast`（零联网、零编译）——见 [`OFFLINE_VENV.md`](OFFLINE_VENV.md) 与 `scripts/build_venv_fast.sh`。（亦可改用 `conda-pack` 打包自带解释器的环境。）
+
+---
+
 ## 1. ⚠️ MoE-LoRA 三条硬规则（已核实）
 
 1. **必须用 ZeRO-2，绝不用 ZeRO-3。** ZeRO-3 会切分**冻结的 base 参数**，破坏 LoRA 适配器的梯度流——在 Qwen3-VL-30B-A3B 上已被多方确认会失败。ZeRO-2 只切分（极小的）LoRA 优化器态与梯度，base 保持完整。
@@ -98,6 +123,20 @@ python eval/evaluate.py --data $MORALS/sft/eval/eval_zeroshot.jsonl --backend op
 - **不需要**额外 system prompt（已移除）；角色标签 `[判定对象：…]` 即任务信号。
 
 ---
+
+## 5b. 训练日志与监控 (Logging)
+
+脚本已配置完整日志，训练时产生于 `output/guard-lora/`：
+
+| 产物 | 内容 | 查看方式 |
+|---|---|---|
+| `train_<时间戳>.log` | **完整控制台流**（每 10 步 loss/lr/grad-norm/tokens-s/ETA；崩溃可追溯）| `tail -f output/guard-lora/train_*.log` |
+| `logging.jsonl` | 逐步指标（机器可读，ms-swift 自动写）| `jq` / pandas 画曲线 |
+| `runs/`（TensorBoard）| loss/lr/eval 曲线 | `tensorboard --logdir output/guard-lora/runs --port 6006` |
+| `args.json` | 本次运行的全部超参（复现用）| 直接查看 |
+| `checkpoint-*/` + `trainer_state.json` | 权重 + 训练状态（断点续训）| `--resume_from_checkpoint` |
+
+要点：① 控制台经 `tee` 落盘到 `train_*.log`（`set -o pipefail` 保留 swift 退出码）；② `--logging_dir $OUT/runs` 指定 TensorBoard 目录；③ 后台跑：`nohup bash train/lora_sft.sh &`（日志仍入 `train_*.log`）；④ 需要 W&B/SwanLab 时改 `--report_to wandb`（或 `swanlab`，需 `pip install`）。
 
 ## 6. 落地前核对清单
 

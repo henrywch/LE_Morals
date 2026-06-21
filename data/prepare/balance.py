@@ -15,7 +15,7 @@ Metadata is re-derived from each record (no source needed):
 Method: cell-quota sampling over (lang × modality × safety) with category-floor-first
 guarantee. Approximate marginals (independence assumption), reported vs target.
 
-Usage: /tmp/sftvenv/bin/python data/prepare/balance.py --base <Morals> --total 70000
+Usage: .venv/bin/python data/prepare/balance.py --base <Morals> --total 70000
 Output: sft/train_70k.jsonl, sft/eval_zeroshot.jsonl, sft/balance_report.md
 """
 from __future__ import annotations

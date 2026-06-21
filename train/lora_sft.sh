@@ -22,7 +22,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MORALS="${MORALS:-/inspire/qb-ilm2/project/video-understanding/public/data/datasets/Morals}"
-MODEL="${MODEL:-Qwen/Qwen3.6-35B-A3B}"
+MODEL="${MODEL:-/inspire/qb-ilm2/project/video-understanding/public/data/models/Qwen3.6-35B-A3B}"   # locally-staged weights (offline). Set to HF id for online.
 DATA="${DATA:-$MORALS/sft/train/train_70k_mix.jsonl}"   # Option-A mix (or train_70k.jsonl for pure guard)
 VAL="${VAL:-$MORALS/sft/eval/eval.jsonl}"
 OUT="${OUTPUT_DIR:-output/guard-lora}"
@@ -42,6 +42,17 @@ export IMAGE_MAX_TOKEN_NUM="${IMAGE_MAX_TOKEN_NUM:-1024}"     # dominant VRAM/th
 export VIDEO_MAX_TOKEN_NUM="${VIDEO_MAX_TOKEN_NUM:-128}"
 export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-0}"
 
+# ---- offline / attention / parallelism knobs ----
+ATTN="${ATTN_IMPL:-sdpa}"                 # sdpa = no flash-attn needed (offline-safe). Set flash_attn if available.
+PACKING="${PACKING:-false}"               # packing requires flash-attn -> default off when using sdpa
+DS="${DEEPSPEED:-none}"                    # none = plain DDP (no compiled DeepSpeed ops; LoRA base fits per H200). Or train/ds_zero2.json
+if [ "$DS" = "none" ]; then DS_ARG=""; else DS_ARG="--deepspeed $DS"; fi
+if [ "${OFFLINE:-1}" = "1" ]; then export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1; fi   # air-gapped GPU box (MODEL must be a local path)
+
+mkdir -p "$OUT"
+LOG="$OUT/train_$(date +%Y%m%d_%H%M%S).log"
+echo "[lora_sft] logging console -> $LOG ; tensorboard -> $OUT/runs"
+
 swift sft \
   --model "$MODEL" \
   --train_type lora \
@@ -59,16 +70,17 @@ swift sft \
   --lr_scheduler_type cosine \
   --warmup_ratio 0.03 \
   --max_length 4096 \
-  --packing true \
-  --attn_impl flash_attn \
+  --packing "$PACKING" \
+  --attn_impl "$ATTN" \
   --gradient_checkpointing true \
-  --deepspeed "$(pwd)/train/ds_zero2.json" \
+  $DS_ARG \
   --save_strategy steps --save_steps 500 --save_total_limit 3 \
   --eval_strategy steps --eval_steps 500 \
   --logging_steps 10 \
+  --logging_dir "$OUT/runs" \
   --dataloader_num_workers 8 \
   --output_dir "$OUT" \
-  --report_to tensorboard
+  --report_to tensorboard 2>&1 | tee "$LOG"
 
 # ---- MoE gotchas ----
 # * If your transformers build FUSES the MoE experts as nn.Parameter (no per-expert

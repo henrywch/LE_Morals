@@ -23,6 +23,10 @@ export NPROC_PER_NODE="$NPROC"
 export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-0}"
 # 若 HF 不可达，改用 ModelScope: export USE_MODELSCOPE_HUB=1
 
+mkdir -p "$OUT"
+LOG="$OUT/train_$(date +%Y%m%d_%H%M%S).log"
+echo "[full_sft] logging console -> $LOG ; tensorboard -> $OUT/runs"
+
 swift sft \
   --model "$MODEL" \
   --train_type full \
@@ -48,10 +52,11 @@ swift sft \
   --eval_strategy steps \
   --eval_steps 500 \
   --logging_steps 10 \
+  --logging_dir "$OUT/runs" \
   --save_total_limit 3 \
   --dataloader_num_workers 8 \
   --output_dir "$OUT" \
-  --report_to tensorboard
+  --report_to tensorboard 2>&1 | tee "$LOG"
 
 # --- MoE 备注 ---
 # * 全量FT MoE 用 ZeRO-3（ZeRO-2-only 的坑只针对 LoRA-on-MoE）。

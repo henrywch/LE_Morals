@@ -1,0 +1,10 @@
+# Data-pipeline venv deps (build: python3 -m venv .venv && .venv/bin/pip install -r requirements-data.txt)
+# (training deps like ms-swift/deepspeed live on the GPU cluster — see requirements.txt / doc/Train_LoRA.md)
+model2vec==0.8.2
+numpy==2.4.6
+pandas==3.0.3
+pillow==12.2.0
+pyarrow==24.0.0
+safetensors==0.8.0
+tokenizers==0.23.1
+huggingface_hub==1.19.0

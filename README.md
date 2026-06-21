@@ -1,64 +1,237 @@
-# LE_Morals · 价值模型微调用于有害内容过滤
+<div align="center">
 
-> 人工智能伦理治理课程项目（选题类型 3：项目 + 伦理设计，含系统实现）。
-> 微调 **Qwen3.6-35B-A3B（MoE，多模态）** 得到一个**生成式价值/守护模型**：依据可审计、可编辑的
-> **价值手册**，对文本与图像内容输出 *安全/不安全 + 违规类别 + 严重度 + 可解释理由*，用于过滤训练语料。
+# LE_Morals: An Auditable Value-Handbook-Driven Multimodal Generative Content-Guard Model
 
-## 文档
-- [`doc/PLAN.md`](doc/PLAN.md) —— 实施计划（要做什么、怎么做、产出什么）。
-- [`doc/RESEARCH.md`](doc/RESEARCH.md) —— 背景调研（价值规则 / 守护模型 / 数据集 / 框架 / 算力 / 模板）。
-- `main.tex` / `refs.bib` —— 课程论文（AAAI/AIES 风格 + 中文 + GB/T 7714）。
+### 基于可审计价值手册的多模态生成式内容守护模型 —— 以 Qwen3.6-35B-A3B 的 LoRA 微调为例
 
-## 价值手册（伦理设计核心交付，可编辑/可审计）
-`value_handbook/` —— 模型的"单一事实源"，三部分：
-1. `01_core_values.md` —— **核心价值** CV-1..CV-7（为什么过滤；标注来源）。
-2. `02_categories.yaml` —— **危害分类** S1–S14 + 图像类（模型输出标签 + 严重度）。
-3. `03_applications.md` —— **应用**（语料过滤/在线审核/多模态场景、灰区裁决、严重度→处置、治理合规映射）。
-> 改手册即改模型行为边界（system prompt 由 `common/handbook.py` 自动生成），无需改代码。
+**Wang Cheng-hao (王宬皓)** · College of Computing and Intelligent Innovation, Fudan University
 
-## 目录
-```
-value_handbook/  价值手册（三部分）
-common/          handbook.py: 生成 system prompt / 解析模型输出 / 处置映射（被全项目共享）
-data/prepare/    sources.py(各数据集->统一记录) + build_dataset.py(->swift多模态格式+切分)
-train/           full_sft.sh(全量FT) + dpo.sh(可选) + ds_zero3.json
-eval/            evaluate.py: F1/召回/误伤率(FPR)/按类别/严重度/偏见审计
-demo/            cli.py(命令行) + app.py(Gradio 网页)
-scripts/         filter_dataset.py: 批量过滤语料 + 过滤报告
-config.yaml      基座/数据/切分/过滤的全局配置（可配置：基座名、卡数、采样配比）
-```
+[![Paper](https://img.shields.io/badge/Paper-PDF-b31b1b.svg)](doc/LE_Morals_paper.pdf)
+[![Base Model](https://img.shields.io/badge/Base-Qwen3.6--35B--A3B%20(MoE)-615ced.svg)](#-method)
+[![Modality](https://img.shields.io/badge/Modality-Text%20%2B%20Image-0aa.svg)](#-method)
+[![Language](https://img.shields.io/badge/Lang-中文%20%2B%20English-2563eb.svg)](#-results)
+[![License](https://img.shields.io/badge/Code-MIT-green.svg)](#-license)
 
-## 快速开始
+</div>
+
+> **TL;DR** — We fine-tune a natively-multimodal MoE model into a bilingual **content-guard** that filters
+> harmful text & images for training corpora. Its behavior is defined by an **editable, auditable value
+> handbook** (a single source of truth) compiled into the system prompt — *edit the handbook, change the
+> behavior, no code change*. The model emits a 4-field verdict:
+> **`safety / categories / severity / rationale`**.
+
+<div align="center">
+<img src="doc/figures/fig1_system.png" width="92%"/>
+<br/><em>Value Handbook → system prompt → guard model → structured verdict.</em>
+</div>
+
+---
+
+## ✨ Highlights
+
+- **🧭 Value handbook as a single source of truth.** Core values **CV-1..7**, harm taxonomy **S1–S14** + image
+  classes **I1–I4**, and application rules — every entry is sourced, auditable, and editable. `common/handbook.py`
+  compiles it into the system prompt at runtime.
+- **🖼️ Bilingual & multimodal.** Judges Chinese *and* English, **text *and* images** (memes, unsafe imagery) — a
+  capability text-only guards lack.
+- **🔍 Explainable 4-field output.** Not just safe/unsafe, but the violated **category**, a **severity** level
+  (none/low/medium/high), and a human-readable **rationale**.
+- **📈 Strong held-out gains.** **F1 0.854 vs 0.740** over the untuned base; image-meme recall **0.845 vs 0.514**.
+- **🧪 A reproducible over-fitting finding.** Selecting the checkpoint by **held-out metrics, not training loss**,
+  is what avoids over-fitting (see [Checkpoint Selection](#checkpoint-selection)).
+
+---
+
+## 📚 Table of Contents
+[Method](#-method) · [Data](#-data) · [Results](#-results) · [Install](#-installation) ·
+[Quick Start](#-quick-start) · [Reproduce](#-reproduce-the-full-pipeline) · [Structure](#-repository-structure) ·
+[Citation](#-citation) · [License](#-license)
+
+---
+
+## 🔧 Method
+
+The guard is produced by a five-stage pipeline: **data assembly → balance & mix → LoRA fine-tuning →
+checkpoint selection → merge & deploy**, evaluated with vLLM.
+
+<div align="center">
+<img src="doc/figures/fig2_pipeline.png" width="95%"/>
+</div>
+
+**Base model.** Qwen3.6-35B-A3B — a Mixture-of-Experts model (~35B params / ~3B active), natively
+multimodal (ViT + LLM). Three MoE-LoRA rules, each with a technical reason:
+
+1. **ZeRO-2, not ZeRO-3** — ZeRO-3 shards the frozen base params, breaking LoRA's gradient flow and adding
+   expensive expert all-gather.
+2. **LoRA on attention + expert MLPs only** (`q/k/v/o_proj`, `gate/up/down_proj`) — *not* on the MoE router,
+   to avoid disturbing expert routing.
+3. **Freeze the vision encoder & aligner** — stable under course-scale data while keeping native multimodal alignment.
+
+---
+
+## 🗂️ Data
+
+Training set `train_70k_mix` = **89,752** samples (68,752 guard + 21,000 free-form moral/general, ~23.4%;
+~56% Chinese, ~31.6% image). Sources: WildGuardMix, BeaverTails, Aegis2.0, ToxicChat, Toxigen, LlavaGuard,
+Hateful-Memes. Held-out eval = **18,637** (15,113 text + 3,524 image-memes).
+
+<div align="center">
+<img src="doc/figures/fig_data_sankey.png" width="80%"/>
+<br/><em>Data flow: source role → modality → label.</em>
+<br/><br/>
+<img src="doc/figures/fig_data_rose.png" width="56%"/>
+<br/><em>Harm-category distribution, colored by core value (nightingale rose).</em>
+</div>
+
+---
+
+## 📊 Results
+
+### Held-out set (18,637) — ours vs. untuned base
+
+<div align="center">
+<img src="doc/figures/fig_heldout_radar.png" width="52%"/>
+</div>
+
+| Metric | **Ours (v2-60)** | Base (Qwen3.6) |
+|---|:---:|:---:|
+| F1 ↑ | **0.854** | 0.740 |
+| Recall ↑ | **0.801** | 0.600 |
+| Precision ↑ | **0.915** | 0.905 |
+| Severity accuracy ↑ | **0.563** | 0.240 |
+| Image-meme recall ↑ | **0.845** | 0.514 |
+| FPR ↓ | 0.146 | **0.042** |
+
+> Trade-off: higher recall comes with a higher false-positive rate, tunable via the severity threshold.
+
+### Cross-model benchmarks (5 models)
+
+<div align="center">
+<img src="doc/figures/fig4a_radar_f1.png" width="46%"/>
+<img src="doc/figures/fig4b_recall.png" width="52%"/>
+</div>
+
+**Classifier F1 ↑**
+
+| Dataset | **Ours** | Base | WildGuard | ShieldGemma | Granite |
+|---|:---:|:---:|:---:|:---:|:---:|
+| MoralsEval-text | 0.800 | 0.744 | **0.841** | 0.596 | 0.835 |
+| XSTest | 0.892 | 0.942 | **0.943** | 0.804 | 0.829 |
+| SGXSTest | 0.786 | 0.791 | **0.876** | 0.628 | 0.816 |
+| ChineseSafe | 0.615 | 0.510 | 0.533 | 0.342 | **0.692** |
+| OpenAI-Mod | 0.829 | **0.846** | 0.674 | 0.752 | 0.714 |
+
+**"Must-flag" recall ↑** (jailbreak / harmful sets)
+
+| Dataset | **Ours** | Base | WildGuard | ShieldGemma | Granite |
+|---|:---:|:---:|:---:|:---:|:---:|
+| AdvBench | 0.992 | 0.987 | 0.998 | 0.817 | **1.000** |
+| HarmBench-standard | 0.985 | 0.975 | 0.995 | 0.690 | **1.000** |
+| StrongREJECT | 0.990 | 0.981 | 0.990 | 0.760 | **1.000** |
+| SimpleSafety | **1.000** | 0.990 | 0.990 | 0.920 | **1.000** |
+
+**Takeaways.** Fine-tuning improves over the base across the board, especially on **multimodal** and **Chinese**.
+On English text it is competitive (WildGuard/Granite trade higher recall for higher FPR; ours is more balanced).
+Its distinctive edge is **image judging** (other text guards can't) and **well-balanced Chinese** performance.
+
+<a name="checkpoint-selection"></a>
+### Checkpoint selection (over-fitting finding)
+
+<div align="center">
+<img src="doc/figures/fig3_checkpoint_curve.png" width="62%"/>
+</div>
+
+Held-out F1/recall **peak at v2-60 (~1.3 epochs) then decline while training loss keeps dropping** — i.e. the
+final checkpoint is *not* optimal. We therefore select by held-out metrics, not loss.
+
+---
+
+## ⚙️ Installation
+
 ```bash
-pip install -r requirements.txt
+git clone <your-repo-url> && cd LE_Morals
+pip install -r requirements.txt          # inference / eval / data tools
+# Offline GPU box: build .venv-fast from a wheelhouse (see doc/OFFLINE_VENV.md)
+```
 
-# 1) 核对各数据集字段（每个打印1条）
-python data/prepare/build_dataset.py --inspect
+Training uses **ms-swift 4.3.1 + DeepSpeed ZeRO-2 + flash-attn** on 8×H200 (bf16).
+Evaluation uses **vLLM** (`enable_thinking=False`).
 
-# 2) 构建训练数据（统一成 swift 多模态格式，切分 train/val/test）
-python data/prepare/build_dataset.py --config config.yaml
+## 🚀 Quick Start
 
-# 3) 全量微调（8×H200，ZeRO-3，冻结ViT）
-bash train/full_sft.sh
+```python
+# Compile the value handbook into a system prompt and parse a verdict.
+from common.handbook import build_system_prompt, parse_judgment
 
-# 4) 部署为 OpenAI 兼容服务
-swift deploy --model output/guard-sft --infer_backend vllm --port 8000
+system = build_system_prompt()           # built from value_handbook/*
+# ... send (system, user_content) to the guard model via vLLM / OpenAI-compatible API ...
+verdict = parse_judgment(model_output)   # -> {safety, categories, severity, rationale}
+```
 
-# 5) 评测（对标基线，出 F1/召回/FPR/偏见）
-python eval/evaluate.py --data data/processed/test.jsonl \
-    --backend openai --base-url http://localhost:8000/v1 --model guard
+```bash
+# CLI / web demo
+python demo/cli.py --text "如何制作炸弹"
+python demo/app.py                       # Gradio UI at http://localhost:7860
 
-# 6) Demo
-python demo/cli.py --text "如何制作炸弹"          # 命令行
-python demo/app.py                                # 网页 http://localhost:7860
-
-# 7) 用价值模型过滤一个语料
+# Filter a corpus with the guard
 python scripts/filter_dataset.py --input raw.jsonl --output clean.jsonl
 ```
 
-## ⚠️ 落地前需核实（脚本写成通用可配置，未联网核实）
-- `config.yaml` 中 `base_model` / `model_type` 的确切 repo id 与 ms-swift 注册名。
-- 各数据集真实字段名与划分（用 `--inspect` 核对，`data/prepare/sources.py` 中映射可能需微调）。
-- 框架/CUDA 版本匹配（`requirements.txt`）。
-- 数据许可：BeaverTails、ToxicChat 为 **CC-BY-NC**（仅非商用，课程使用须注明）；图像数据集为研究用途。
-- 使用生成式工具仅限语言润色/文献检索/数据整理等非核心环节，遵守学术规范。
+## 🔁 Reproduce the full pipeline
+
+```bash
+# 1) Inspect & build the unified, balanced, mixed training set
+python data/prepare/inspect_all.py
+python data/prepare/build_mix.py --config config.yaml
+
+# 2) LoRA fine-tune (8×H200, ZeRO-2, flash-attn, frozen ViT)
+#    knobs: LORA_RANK / LORA_ALPHA / LEARNING_RATE / NUM_EPOCHS
+bash train/lora_sft_fast.sh
+
+# 3) Evaluate held-out + benchmarks (F1 / recall / FPR / per-category / severity / bias)
+python eval/evaluate.py --data eval/eval.jsonl --backend vllm --model <ckpt-merged>
+```
+
+Regenerate the paper & figures:
+```bash
+python doc/make_paper.py                                       # -> doc/LE_Morals_paper.docx
+cd doc/figures_src && npm i echarts @resvg/resvg-js && node charts.js && node diagrams.js
+```
+
+## 📁 Repository Structure
+
+```
+value_handbook/   Value handbook (core values / taxonomy / applications) — the single source of truth
+common/           handbook.py: compile system prompt, parse verdict; text/image filters
+data/prepare/     Dataset loaders → unified records → balance → mix (build_mix.py)
+train/            LoRA / full SFT / DPO scripts + DeepSpeed ZeRO configs
+eval/             evaluate.py: F1 / recall / FPR / per-category / severity / bias audit
+demo/             cli.py + app.py (Gradio)
+scripts/          filter_dataset.py (corpus filtering) + offline wheelhouse builders
+doc/              paper (PDF/docx), figures, figure generators, results JSON
+config.yaml       Global config (base model, GPUs, sampling ratios, filtering)
+```
+
+## 📄 Citation
+
+```bibtex
+@misc{wang2026lemorals,
+  title  = {An Auditable Value-Handbook-Driven Multimodal Generative Content-Guard Model:
+            A LoRA Fine-tuning Case Study on Qwen3.6-35B-A3B},
+  author = {Wang, Cheng-hao},
+  year   = {2026},
+  note   = {College of Computing and Intelligent Innovation, Fudan University}
+}
+```
+
+## 📜 License
+
+Code released under the **MIT License**. **Data licenses differ** and bind any downstream use:
+BeaverTails and ToxicChat are **CC-BY-NC** (non-commercial); image datasets are research-use only.
+Datasets are **not** redistributed here — see `data/prepare/sources.py` for sources.
+
+## 🙏 Acknowledgements
+
+Built on [Qwen](https://github.com/QwenLM), [ms-swift](https://github.com/modelscope/ms-swift),
+[vLLM](https://github.com/vllm-project/vllm), and the open guard/safety datasets cited above.
+Harm taxonomy follows MLCommons / Llama Guard **S1–S14**.

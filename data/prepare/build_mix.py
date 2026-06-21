@@ -14,7 +14,7 @@ Free-form moral  : Social-Chem-101 (rule-of-thumb), ValuePrism (values/rights/du
 General instruct : dolly-15k (EN, human), COIG-P (ZH, human chosen response).
 
 Output records are plain {user, assistant} messages (NO system, NO guard 4-line format).
-Usage: /tmp/sftvenv/bin/python data/prepare/build_mix.py --base <Morals>
+Usage: .venv/bin/python data/prepare/build_mix.py --base <Morals>
 """
 from __future__ import annotations
 import argparse, ast, glob, json, os, random
